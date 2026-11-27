@@ -11,7 +11,18 @@ type Db = NodePgDatabase<typeof schema>;
 
 export async function createCredentialUser(
   db: Db,
-  input: { name: string; email: string; password: string; roles: RoleKey[]; grantedBy?: string | null },
+  input: {
+    name: string;
+    email: string;
+    password: string;
+    roles: RoleKey[];
+    grantedBy?: string | null;
+    // Optional program placement (admin form / Excel import).
+    studentCode?: string | null;
+    cohort?: string | null;
+    level?: string | null;
+    course?: { id: string; memberRole: "student" | "lecturer" | "mentor" | "lab_coach" } | null;
+  },
 ): Promise<{ id: string; created: boolean }> {
   const email = input.email.trim().toLowerCase();
   const [existing] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, email));
@@ -21,7 +32,14 @@ export async function createCredentialUser(
   return db.transaction(async (tx) => {
     const [user] = await tx
       .insert(schema.users)
-      .values({ name: input.name.trim(), email, emailVerified: true })
+      .values({
+        name: input.name.trim(),
+        email,
+        emailVerified: true,
+        studentCode: input.studentCode ?? null,
+        cohort: input.cohort ?? null,
+        level: input.level ?? null,
+      })
       .returning({ id: schema.users.id });
     await tx.insert(schema.accounts).values({
       userId: user.id,
@@ -35,6 +53,12 @@ export async function createCredentialUser(
       await tx
         .insert(schema.userRoles)
         .values({ userId: user.id, roleId: role.id, grantedBy: input.grantedBy ?? null })
+        .onConflictDoNothing();
+    }
+    if (input.course) {
+      await tx
+        .insert(schema.courseMembers)
+        .values({ courseId: input.course.id, userId: user.id, memberRole: input.course.memberRole })
         .onConflictDoNothing();
     }
     return { id: user.id, created: true };

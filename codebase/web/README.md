@@ -19,7 +19,16 @@ Web app cài được lên màn hình chính (PWA). Mỗi người chỉ thấy 
 | [04 Màn hình + wireframe + checklist QA](docs/04-screens-wireframes.md) | 15 màn hình, cách kiểm từng màn |
 | [05 Milestone, test plan, deploy, rủi ro](docs/05-milestones-test-plan.md) | Tiến độ, cách kiểm, cách triển khai, rủi ro bảo mật |
 
-> **Trạng thái:** đã xong **Milestone 0** (khung dự án, Docker, PWA) và **Milestone 1** (đăng nhập, vai trò, quản lý người dùng, audit log). Các màn hình lịch, workshop, CSV, tích hợp và thông báo mới là **placeholder "future work"**, nhưng đã có kiểm quyền thật.
+> **Trạng thái:** đã làm đủ **M0–M6** của MVP:
+> - đăng nhập, vai trò, người dùng, audit log;
+> - lịch ngày / tuần / tháng có lọc theo loại, khoá học, phòng, người;
+> - sự kiện, workshop (ảnh, đăng ký có giới hạn chỗ và hàng chờ), ảnh khoá học và mentor;
+> - import CSV có xem trước, file lỗi, chống trùng, chạy nền;
+> - đồng bộ Outlook / Google / Discord;
+> - thông báo đẩy FCM có tuỳ chọn và job nhắc lịch;
+> - PWA.
+>
+> **Tích hợp và FCM cần key thật** (mục "Cấu hình tích hợp & thông báo" bên dưới). Khi chưa có key, các trang tương ứng hiện "chưa cấu hình" thay vì báo lỗi.
 >
 > **Liên quan hackathon:** app nằm trong `codebase/web/` và **không đụng** `codebase/*.py`. Bản chạy thử hackathon (`python run.py`) vẫn là luồng AI riêng, như mô tả trong `spec.md` ở repo gốc.
 
@@ -95,45 +104,74 @@ docker compose exec web npm run db:seed
 |---|---|
 | `npm run dev` / `build` / `start` | Chạy dev / build production / chạy bản build |
 | `npm run check` | lint + typecheck + test |
+| `npm run test:integration` | Kiểm tích hợp trên PostgreSQL thật: CSV, đăng ký đồng thời, nhắc lịch không trùng. Cần chạy migrate + seed trước; tự dọn dữ liệu sau khi chạy |
 | `npm run lint` · `typecheck` · `test` | Kiểm từng phần |
 | `npm run db:generate` | Sinh migration SQL sau khi sửa `src/db/schema.ts` |
 | `npm run db:migrate` · `db:seed` · `db:studio` | Áp migration · nạp dữ liệu mẫu (idempotent) · xem database |
 | `npm run worker` | Chạy job nền (pg-boss) |
 | `npm run secret` | Sinh chuỗi bí mật ngẫu nhiên |
 
+## Cấu hình tích hợp & thông báo (khi có key)
+
+Điền vào `.env` (Docker: khởi động lại `web` và `worker`). Mọi lệnh gọi API ngoài chạy ở server hoặc worker; token được mã hoá trong database.
+
+| Tính năng | Biến | Lấy ở đâu |
+|---|---|---|
+| Mã hoá token | `INTEGRATION_TOKEN_KEY` | `npm run secret` |
+| Outlook | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID` | Azure Portal → App registrations. Redirect URI: `<BETTER_AUTH_URL>/api/integrations/microsoft/callback`. Quyền ủy quyền: `User.Read`, `Calendars.Read`, `offline_access` |
+| Google Calendar | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud Console → OAuth client (Web). Redirect URI: `<BETTER_AUTH_URL>/api/integrations/google/callback`. Bật Google Calendar API |
+| Discord | `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID` | Discord Developer Portal → Bot. Mời bot vào server với quyền xem sự kiện (View Channels). Bot chỉ đọc scheduled events |
+| Thông báo đẩy (server) | `FIREBASE_SERVICE_ACCOUNT_JSON` | Firebase → Project settings → Service accounts → Generate key. Dán **cả JSON trên một dòng** |
+| Thông báo đẩy (trình duyệt) | `NEXT_PUBLIC_FIREBASE_API_KEY`, `…_PROJECT_ID`, `…_MESSAGING_SENDER_ID`, `…_APP_ID`, `…_VAPID_KEY` | Firebase → Project settings → General (Web app) và Cloud Messaging → Web Push certificates. Đây là cấu hình công khai; được **gắn vào bundle lúc build**, nên đổi giá trị thì phải build lại |
+
+**Đồng bộ:**
+- Tự chạy mỗi 30 phút khi worker đang chạy, hoặc bấm "Đồng bộ ngay" ở `/admin/integrations`.
+- Sự kiện kéo về chỉ xem được trong app; muốn sửa thì sửa ở nguồn.
+- Mặc định chỉ người kết nối và admin/staff thấy, để không lỡ công khai lịch riêng. Admin đổi được ở thẻ tích hợp.
+
+**Nhắc lịch:**
+- Worker chạy mỗi 5 phút.
+- Người dùng tự bật trên từng thiết bị ở `/profile`.
+- Tối đa 10 thông báo / người / giờ; mỗi (người, sự kiện, mốc nhắc) chỉ gửi một lần.
+
 ## Cấu trúc
 
 ```
 codebase/web/
 ├─ docs/                     thiết kế (PRD, data model, API, màn hình, milestone)
-├─ drizzle/                  migration SQL đã sinh — commit vào git
+├─ drizzle/                  migration SQL (0000_init, 0001_integrations_notifications) — commit vào git
+├─ docs/csv-samples/        file CSV mẫu: hợp lệ, có lỗi, mentor duty
 ├─ public/                   icons PWA, sw.js (service worker)
-├─ worker/index.ts           job nền: csv-import, calendar-sync, notification-reminder
+├─ worker/index.ts           job nền: csv-import · calendar-sync (30 phút) · notification-reminder (5 phút)
+├─ scripts/integration-check.ts   kiểm tích hợp trên DB thật
 ├─ src/
 │  ├─ proxy.ts               kiểm tra nhanh cookie phiên (Next 16 gọi middleware là "proxy")
 │  ├─ db/                    schema.ts · index.ts · migrate.ts · seed.ts
-│  ├─ lib/                   env · auth · session (DAL) · permissions (+test) · audit · users · storage
+│  ├─ lib/                   env · auth · session (DAL) · permissions · events · workshops · registration(-db) · files · storage
+│  │                         csv-import(-run) · integrations/{providers,sync} · crypto · notifications · reminders · push · queue
+│  │                         (*.test.ts: Vitest)
 │  ├─ components/            ui/ (shadcn) · app-nav · install-prompt · …
 │  └─ app/
-│     ├─ (app)/              các trang cần đăng nhập: dashboard, calendar, workshops, profile, admin/*
+│     ├─ (app)/              dashboard · calendar (+events/[id], new, edit) · workshops · duties · office-hours · profile
+│     │                      admin/{users, import, media, integrations, notifications}
 │     ├─ login · offline · forbidden · manifest.ts
-│     └─ api/auth/[...all] · api/health
+│     └─ api/{auth, health, events, files/[id], integrations/[provider]/{connect,callback}}
 ├─ Dockerfile                các stage: dev · worker · runner (không chạy bằng root)
 ├─ docker-compose.yml        web · worker · db (PostgreSQL 19) · storage (RustFS)
 └─ docker-compose.override.yml   bản dev: hot reload + mailpit + adminer
 ```
 
-## Kết quả kiểm (27/11/2026)
+## Kết quả kiểm (28/11/2026)
 
 - **lint, typecheck:** sạch.
-- **Vitest:** 11/11.
-- **`next build`:** 16 route.
-- **migrate + seed** (chạy 2 lần, không tạo trùng).
-- **15 bước HTTP trên bản build production:** đăng nhập, sai mật khẩu, chặn đăng ký công khai, admin vào được trang admin, student bị chuyển sang /forbidden, chặn open-redirect, manifest, service worker, /offline, header bảo mật, đăng xuất, có audit log.
-- **`docker compose -f docker-compose.yml up -d --build`:**
-  - web, db, storage đều `healthy`; worker nhận 3 hàng đợi;
-  - container web và worker chạy bằng user `node` (uid 1000);
-  - đăng nhập qua container trả 200;
-  - image web nặng 333 MB.
+- **Vitest:** 73/73 (phân quyền, giờ Việt Nam, schema, CSV, workshop, mã hoá token, mapper Outlook / Google / Discord, kế hoạch đồng bộ, thử lại, nhắc lịch).
+- **`npm run test:integration`:** 11/11 trên PostgreSQL 19 thật:
+  - CSV: nhập một phần; nhập lại không tạo trùng; file lỗi có lý do và chặn công thức.
+  - Đăng ký: 5 người tranh 2 chỗ → đúng 2 người được, 3 người vào hàng chờ; huỷ thì người đầu hàng chờ được lên.
+  - Nhắc lịch: không gửi trùng.
+- **`next build`:** 30 route.
+- **HTTP theo vai trò:** student bị chặn ở 5 trang quản trị và trang tạo workshop; luồng OAuth chặn student và từ chối `state` giả; API file trả 401 / 404 đúng chỗ; lọc lịch theo người bị bỏ qua khi student gọi.
+- **Worker:** khởi động được, có 2 lịch chạy định kỳ.
+- **Chưa kiểm được** (cần key thật hoặc trình duyệt): đăng nhập OAuth thật với Microsoft / Google, đọc sự kiện Discord thật, nhận thông báo đẩy thật, giao diện hiển thị bằng mắt.
 
 Chi tiết và kế hoạch test các milestone sau: [docs/05-milestones-test-plan.md](docs/05-milestones-test-plan.md).

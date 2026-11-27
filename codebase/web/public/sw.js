@@ -1,7 +1,7 @@
 // Service worker: caches the static app shell + an offline page. It deliberately does NOT
 // cache API responses or authenticated HTML (personal schedules must not live in the cache).
-// Web push (Firebase Cloud Messaging) handlers are added in Milestone 6.
-const CACHE = "vinuni-shell-v1";
+// Also shows web push messages sent through Firebase Cloud Messaging (data-only payload).
+const CACHE = "vinuni-shell-v2";
 const SHELL = ["/offline", "/icons/icon-192.png", "/icons/icon-512.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
@@ -42,4 +42,41 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).catch(() => caches.match("/offline")));
   }
+});
+
+// ---- Web push (FCM). Payload: { data: { title, body, url, tag } }
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { data: { body: event.data ? event.data.text() : "" } };
+  }
+  const d = payload.data || payload.notification || payload;
+  const url = typeof d.url === "string" && d.url.startsWith("/") ? d.url : "/dashboard"; // only our own pages
+  event.waitUntil(
+    self.registration.showNotification(d.title || "VinUni Schedule", {
+      body: d.body || "",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: d.tag || undefined, // same tag replaces instead of stacking duplicates
+      data: { url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/dashboard";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if (new URL(client.url).origin === self.location.origin && "focus" in client) {
+          client.navigate(url);
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(url);
+    }),
+  );
 });

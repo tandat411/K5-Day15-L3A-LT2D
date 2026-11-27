@@ -26,7 +26,7 @@
 | File | `files` | `storage_driver`, `storage_key`, `mime_type`, `size_bytes`, `purpose` |
 | CSV | `csv_imports`, `csv_import_errors` | Lưu file gốc, file lỗi, trạng thái, số dòng tổng / thành công / lỗi, cách ghép cột (`column_mapping`) |
 | Tích hợp | `integration_accounts`, `sync_jobs` | `sync_jobs` lưu số bản ghi tạo / cập nhật / bỏ qua, lỗi, thời gian |
-| Thông báo | `notification_subscriptions`, `notification_preferences` | FCM token duy nhất, có `revoked_at`. Tuỳ chọn theo loại và thời điểm nhắc |
+| Thông báo | `notification_subscriptions`, `notification_preferences`, `notification_deliveries` (chống trùng + giới hạn tần suất) | FCM token duy nhất, có `revoked_at`. Tuỳ chọn theo loại và thời điểm nhắc |
 | Audit | `audit_logs` | `actor_user_id`, `action`, `entity_type/id`, `metadata` (jsonb), `ip_address` |
 
 ```mermaid
@@ -100,7 +100,7 @@ erDiagram
 |---|---|---|
 | `auth.login` | Tạo phiên đăng nhập (hook của Better Auth) | ✅ có |
 | `user.create` · `role.grant` · `role.revoke` | Admin thay đổi | ✅ có |
-| `event.create/update/delete` | Milestone 2 | kế hoạch |
-| `workshop.*` · `file.upload` | Milestone 3 | kế hoạch |
-| `csv.import` | Milestone 4 | kế hoạch |
-| `integration.connect/disconnect` · `sync.run` | Milestone 5 | kế hoạch |
+| `event.create/update/delete` | Admin sửa lịch | ✅ có |
+| `workshop.create/update/delete/register/cancel` · `file.upload/delete` | Workshop, ảnh | ✅ có |
+| `csv.upload` · `csv.import` | Import CSV | ✅ có |
+| `integration.connect/disconnect/settings` · `sync.run` · `notification.test` | Tích hợp, thông báo | ✅ có |

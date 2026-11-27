@@ -1,0 +1,1 @@
+ALTER TYPE "public"."csv_template" ADD VALUE 'user_accounts';

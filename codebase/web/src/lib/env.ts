@@ -20,8 +20,18 @@ const schema = z.object({
     .default("true")
     .transform((v) => v === "true"),
 
-  // Encrypts integration OAuth tokens at rest (32 bytes, base64). Needed from Milestone 5.
+  // Encrypts integration OAuth tokens at rest (32 bytes, base64: `npm run secret`).
   INTEGRATION_TOKEN_KEY: z.string().optional(),
+  // Integrations (empty = shown as "chưa cấu hình" on /admin/integrations)
+  MICROSOFT_CLIENT_ID: z.string().optional(),
+  MICROSOFT_CLIENT_SECRET: z.string().optional(),
+  MICROSOFT_TENANT_ID: z.string().default("common"),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  DISCORD_BOT_TOKEN: z.string().optional(),
+  DISCORD_GUILD_ID: z.string().optional(),
+  // Web push (server side). The browser config lives in NEXT_PUBLIC_FIREBASE_*.
+  FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional(),
 });
 
 export type Env = z.infer<typeof schema>;

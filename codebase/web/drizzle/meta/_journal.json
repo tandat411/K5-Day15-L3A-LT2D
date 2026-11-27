@@ -8,6 +8,27 @@
       "when": 1795796568573,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795799939149,
+      "tag": "0001_integrations_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795807902153,
+      "tag": "0002_users_cohort_level",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795808576625,
+      "tag": "0003_csv_template_user_accounts",
+      "breakpoints": true
     }
   ]
 }

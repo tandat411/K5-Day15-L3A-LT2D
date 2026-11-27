@@ -2,7 +2,7 @@
 // Admin: users & roles. Every action re-checks the session and the permission on the
 // server, validates input with Zod, then writes an audit log entry.
 import { revalidatePath } from "next/cache";
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { writeAudit } from "@/lib/audit";
@@ -17,12 +17,40 @@ const roleChange = z.object({
   roleKey: z.enum(ROLE_KEYS),
 });
 
-const newUser = z.object({
-  name: z.string().trim().min(2, "Tên quá ngắn").max(120),
-  email: z.string().trim().toLowerCase().email("Email không hợp lệ"),
-  password: z.string().min(10, "Mật khẩu tạm cần ≥ 10 ký tự").max(128),
-  roleKey: z.enum(ROLE_KEYS),
-});
+// Placement fields shared by the create / edit forms (same rules as the Excel import).
+const optionalTag = (label: string) =>
+  z
+    .string()
+    .trim()
+    .toUpperCase()
+    .max(20, `${label} tối đa 20 ký tự`)
+    .transform((v) => v || null);
+const placement = {
+  studentCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine((v) => v === "" || /^[A-Z0-9._-]{3,30}$/.test(v), "MSSV chỉ gồm chữ, số, . _ - (3–30 ký tự)")
+    .transform((v) => v || null),
+  cohort: optionalTag("Khóa"),
+  level: optionalTag("Level"),
+};
+
+const newUser = z
+  .object({
+    name: z.string().trim().min(2, "Tên quá ngắn").max(120),
+    email: z.string().trim().toLowerCase().pipe(z.email("Email không hợp lệ")),
+    // Empty → the student code becomes the password (the program's chosen policy).
+    password: z
+      .string()
+      .max(128)
+      .refine((v) => v === "" || v.length >= 8, "Mật khẩu tự đặt cần ≥ 8 ký tự"),
+    roleKey: z.enum(ROLE_KEYS),
+    ...placement,
+  })
+  .refine((u) => u.password || u.studentCode, { message: "Nhập mật khẩu hoặc MSSV (MSSV sẽ là mật khẩu)" });
+
+const editUser = z.object({ userId: z.string().uuid(), name: z.string().trim().min(2).max(120), ...placement });
 
 async function guard(): Promise<{ actorId: string } | ActionResult> {
   try {
@@ -103,12 +131,18 @@ export async function createUser(_prev: ActionResult | null, formData: FormData)
   const parsed = newUser.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ" };
 
+  const u = parsed.data;
+  if (u.studentCode && (await studentCodeTaken(u.studentCode)))
+    return { ok: false, message: "MSSV này đã thuộc tài khoản khác" };
   const result = await createCredentialUser(db, {
-    name: parsed.data.name,
-    email: parsed.data.email,
-    password: parsed.data.password,
-    roles: [parsed.data.roleKey],
+    name: u.name,
+    email: u.email,
+    password: u.password || u.studentCode!,
+    roles: [u.roleKey],
     grantedBy: g.actorId,
+    studentCode: u.studentCode,
+    cohort: u.cohort,
+    level: u.level,
   });
   if (!result.created) return { ok: false, message: "Email này đã có tài khoản" };
 
@@ -120,5 +154,39 @@ export async function createUser(_prev: ActionResult | null, formData: FormData)
     metadata: { role: parsed.data.roleKey },
   });
   revalidatePath("/admin/users");
-  return { ok: true, message: "Đã tạo tài khoản. Gửi mật khẩu tạm cho người dùng qua kênh riêng." };
+  return {
+    ok: true,
+    message: u.password ? "Đã tạo tài khoản. Gửi mật khẩu tạm qua kênh riêng." : "Đã tạo tài khoản, mật khẩu là MSSV.",
+  };
+}
+
+async function studentCodeTaken(code: string, exceptUserId?: string) {
+  const [row] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.studentCode, code));
+  return !!row && row.id !== exceptUserId;
+}
+
+// Edit name / MSSV / khoá / level of one account (email and password are not changed here).
+export async function updateUserProfile(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  const g = await guard();
+  if ("ok" in g) return g;
+  const parsed = editUser.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ" };
+  const { userId, ...fields } = parsed.data;
+  if (fields.studentCode && (await studentCodeTaken(fields.studentCode, userId)))
+    return { ok: false, message: "MSSV này đã thuộc tài khoản khác" };
+  const updated = await db
+    .update(schema.users)
+    .set({ ...fields, updatedAt: new Date() })
+    .where(and(eq(schema.users.id, userId), isNull(schema.users.deletedAt)))
+    .returning({ id: schema.users.id });
+  if (updated.length === 0) return { ok: false, message: "Người dùng không tồn tại" };
+  await writeAudit({
+    actorUserId: g.actorId,
+    action: "user.update",
+    entityType: "user",
+    entityId: userId,
+    metadata: fields,
+  });
+  revalidatePath("/admin/users");
+  return { ok: true, message: "Đã lưu thông tin tài khoản" };
 }

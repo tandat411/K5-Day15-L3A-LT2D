@@ -158,6 +158,87 @@ async function main() {
     .values({ eventId: ws.id, summary: "Luyện pitch 2 phút cho demo.", capacity: 40 })
     .onConflictDoNothing();
 
+  // More sample data for the calendar (Milestone 2): teaching schedule, lab coach duty, office hours.
+  const [h201] = await db.select().from(schema.locations).where(eq(schema.locations.code, "H201"));
+  const more = [
+    {
+      importKey: "seed:teach-1",
+      type: types.teaching,
+      title: "Dạy LEC — Nhập môn AI",
+      day: 1,
+      from: [9, 0],
+      to: [13, 0],
+      vis: "assigned" as const,
+      loc: room.id,
+      who: [[demo.lecturer, "instructor"]],
+    },
+    {
+      importKey: "seed:duty-2",
+      type: types.mentor_duty,
+      title: "Lab coach trực phòng H201",
+      day: 1,
+      from: [14, 0],
+      to: [18, 0],
+      vis: "assigned" as const,
+      loc: h201.id,
+      who: [[demo.lab_coach, "lab_coach"]],
+    },
+    {
+      importKey: "seed:oh-2",
+      type: types.office_hour,
+      title: "Office hour — hỏi đáp lab",
+      day: 4,
+      from: [19, 30],
+      to: [20, 30],
+      vis: "internal" as const,
+      loc: null,
+      url: "https://meet.example/office-hour-lab",
+      who: [[demo.lecturer, "instructor"]],
+    },
+    {
+      importKey: "seed:class-3",
+      type: types.class,
+      title: "LAB — Đánh giá agent",
+      day: 5,
+      from: [14, 0],
+      to: [18, 0],
+      vis: "assigned" as const,
+      loc: h201.id,
+      course: course.id,
+      who: [[demo.lab_coach, "lab_coach"]],
+    },
+  ] as const;
+  for (const m of more) {
+    await db
+      .insert(schema.events)
+      .values({
+        importKey: m.importKey,
+        eventTypeId: m.type,
+        title: m.title,
+        startsAt: at(m.day, m.from[0], m.from[1]),
+        endsAt: at(m.day, m.to[0], m.to[1]),
+        visibility: m.vis,
+        locationId: m.loc,
+        onlineUrl: "url" in m ? m.url : null,
+        courseId: "course" in m ? m.course : null,
+        source: "manual",
+        createdBy: admin.id,
+      })
+      .onConflictDoNothing();
+    const [row] = await db.select().from(schema.events).where(eq(schema.events.importKey, m.importKey));
+    for (const [userId, roleInEvent] of m.who) {
+      await db.insert(schema.eventAssignees).values({ eventId: row.id, userId, roleInEvent }).onConflictDoNothing();
+    }
+  }
+  // The lecturer teaches the demo course's class sessions.
+  for (const key of ["seed:class-1", "seed:class-2"]) {
+    const [row] = await db.select().from(schema.events).where(eq(schema.events.importKey, key));
+    await db
+      .insert(schema.eventAssignees)
+      .values({ eventId: row.id, userId: demo.lecturer, roleInEvent: "instructor" })
+      .onConflictDoNothing();
+  }
+
   console.log(
     "Seed xong. Admin:",
     process.env.SEED_ADMIN_EMAIL,

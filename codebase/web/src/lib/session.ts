@@ -14,6 +14,7 @@ export type CurrentUser = {
   id: string;
   name: string;
   email: string;
+  image: string | null; // avatar, "/api/files/<id>" or null
   roles: RoleKey[];
 };
 
@@ -23,7 +24,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!session) return null;
 
   const [user] = await db
-    .select({ id: schema.users.id, name: schema.users.name, email: schema.users.email })
+    .select({ id: schema.users.id, name: schema.users.name, email: schema.users.email, image: schema.users.image })
     .from(schema.users)
     .where(and(eq(schema.users.id, session.user.id), isNull(schema.users.deletedAt)))
     .limit(1);

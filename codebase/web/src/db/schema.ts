@@ -29,15 +29,23 @@ const deletedAt = () => timestamp("deleted_at", { withTimezone: true });
 // ---------------------------------------------------------------------------
 // Auth tables (shape required by Better Auth; plural names via `usePlural: true`)
 // ---------------------------------------------------------------------------
-export const users = pgTable("users", {
-  id: id(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").notNull().default(false),
-  image: text("image"),
-  ...timestamps,
-  deletedAt: deletedAt(),
-});
+export const users = pgTable(
+  "users",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    email: text("email").notNull().unique(),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    image: text("image"),
+    // Program placement, set by admin (form or Excel import). Free text, normalised to upper case.
+    studentCode: text("student_code").unique(), // mã số sinh viên / học viên (MSSV)
+    cohort: text("cohort"), // khoá, e.g. "K5"
+    level: text("level"), // level, e.g. "L3"
+    ...timestamps,
+    deletedAt: deletedAt(),
+  },
+  (t) => [index("users_cohort_level_idx").on(t.cohort, t.level)],
+);
 
 export const sessions = pgTable(
   "sessions",
@@ -298,6 +306,7 @@ export const csvTemplate = pgEnum("csv_template", [
   "mentor_duty",
   "workshop",
   "office_hour",
+  "user_accounts",
 ]);
 export const csvImportStatus = pgEnum("csv_import_status", [
   "uploaded",
@@ -362,6 +371,11 @@ export const integrationAccounts = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     scopes: text("scopes"),
     status: integrationStatus("status").notNull().default("active"),
+    // How synced events appear. "assigned" (default) = only the connecting admin + admin/staff,
+    // so a personal calendar is never published by accident.
+    defaultEventType: text("default_event_type").notNull().default("class"),
+    defaultVisibility: eventVisibility("default_visibility").notNull().default("assigned"),
+    lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [uniqueIndex("integration_accounts_uq").on(t.provider, t.providerAccountId)],
@@ -422,6 +436,27 @@ export const notificationPreferences = pgTable("notification_preferences", {
     .default(sql`'{30}'::integer[]`), // 15 | 30 | 60 | 1440
   ...timestamps,
 });
+
+// One row per (user, event, reminder offset) actually sent → dedupe + rate limiting.
+export const notificationDeliveries = pgTable(
+  "notification_deliveries",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    offsetMinutes: integer("offset_minutes").notNull(), // 15 | 30 | 60 | 1440, 0 = test message
+    devicesSent: integer("devices_sent").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("notification_deliveries_uq").on(t.userId, t.eventId, t.offsetMinutes),
+    index("notification_deliveries_user_time_idx").on(t.userId, t.createdAt),
+  ],
+);
 
 // ---------------------------------------------------------------------------
 // Audit log (append-only from the app's point of view)

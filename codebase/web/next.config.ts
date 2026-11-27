@@ -5,6 +5,8 @@ import type { NextConfig } from "next";
 // Next.js says Cache Components becomes the default in the next major — see docs/05-milestones.md (future work).
 const nextConfig: NextConfig = {
   output: "standalone", // small Docker image (see Dockerfile)
+  // Images ≤ 5 MB and CSV ≤ 10 MB are sent through Server Actions (default limit is 1 MB).
+  experimental: { serverActions: { bodySizeLimit: "11mb" } },
   turbopack: {
     rules: {
       "*.css": {

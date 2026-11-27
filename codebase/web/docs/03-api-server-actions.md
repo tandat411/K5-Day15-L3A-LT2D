@@ -18,7 +18,16 @@ Không có lớp service, repository hay factory ở giữa. Logic thuần (có 
 | `grantRole` | `userId (uuid), roleKey (enum)` | `role:assign` | Kiểm người dùng tồn tại; không tạo trùng; audit `role.grant` |
 | `revokeRole` | `userId, roleKey` | `role:assign` | Chặn thu hồi admin cuối cùng; audit `role.revoke` |
 
-## Kế hoạch (Milestone 2–6)
+## Milestone 2–6 (đã làm, 28/11)
+
+Các dòng dưới đây đã có code. Tên thực tế:
+- `calendar/actions.ts`: `saveEvent`, `deleteEvent`.
+- `workshops/actions.ts`: `saveWorkshop`, `deleteWorkshop`, `registerWorkshop`, `cancelRegistration`.
+- `admin/media/actions.ts`: `uploadMedia`, `deleteMedia`.
+- `admin/import/actions.ts`: `uploadCsv`, `previewCsv`, `commitCsv`.
+- `admin/integrations/actions.ts`: `connectDiscordAction`, `syncNow`, `disconnect`, `updateSettings`.
+- `profile/actions.ts`: `saveSubscription`, `removeSubscription`, `savePreferences`, `sendTestToMe`.
+- Route: `/api/events`, `/api/files/[id]`, `/api/integrations/[provider]/{connect,callback}`.
 
 | Action / Route | Vào (Zod) | Quyền | Xử lý quan trọng |
 |---|---|---|---|

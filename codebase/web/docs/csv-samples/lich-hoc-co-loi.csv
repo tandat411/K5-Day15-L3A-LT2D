@@ -1,0 +1,7 @@
+Tiêu đề,Ngày,Bắt đầu,Kết thúc,Lớp,Phòng,Email
+LEC 22 — Hợp lệ,2026-12-09,09:00,13:00,DEMO-L3A,H209,lecturer@demo.local
+Ngày sai,2026-13-01,09:00,13:00,DEMO-L3A,H209,
+Giờ ngược,2026-12-09,15:00,14:00,DEMO-L3A,H201,
+Mã lạ,2026-12-10,09:00,10:00,KHONG-CO,Z999,nobody@example.com
+LEC 22 — Hợp lệ,2026-12-09,09:00,13:00,DEMO-L3A,H209,lecturer@demo.local
+=HYPERLINK("http://example.com"),2026-12-10,25:00,10:00,DEMO-L3A,,

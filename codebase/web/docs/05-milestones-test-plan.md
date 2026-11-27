@@ -6,11 +6,11 @@
 |---|---|---|---|
 | **M0** | Khung dự án: Next 16.4, TS strict, Tailwind 4, shadcn/ui, Drizzle + PostgreSQL 19, lưu file S3 / local, Docker Compose, `.env.example`, README, lint / typecheck / test, PWA (manifest, service worker, icon, trang offline) | Code ở `codebase/web` | ✅ xong (xem kết quả kiểm bên dưới) |
 | **M1** | Better Auth (email + mật khẩu, tắt đăng ký công khai, giới hạn tần suất), RBAC, ma trận quyền, DAL, seed admin + user mẫu, trang người dùng & vai trò, audit log | | ✅ xong |
-| M2 | CRUD sự kiện, FullCalendar ngày / tuần / tháng / danh sách, bộ lọc, chi tiết, duty, office hour, lịch dạy | `listEvents` lọc theo quyền trong SQL; test quyền | ⏳ tiếp theo |
-| M3 | Workshop CRUD, tải ảnh (kiểm magic bytes, ≤ 5 MB), đăng ký có sức chứa và hàng chờ | | ⏳ |
-| M4 | Import CSV: tải lên, ghép cột, xem trước, chạy nền, file lỗi, chống trùng | | ⏳ |
-| M5 | OAuth Outlook / Google / Discord, đồng bộ, lịch sử đồng bộ, mã hoá token | | ⏳ |
-| M6 | FCM, tuỳ chọn thông báo, job nhắc lịch (chống gửi trùng), đánh bóng accessibility | | ⏳ |
+| **M2** | CRUD sự kiện, FullCalendar ngày / tuần / tháng / danh sách, bộ lọc, chi tiết, duty, office hour, lịch dạy, ô "tiếp theo" | `listEvents` lọc theo quyền trong SQL; cảnh báo trùng phòng / người | ✅ xong (28/11) |
+| **M3** | Workshop CRUD, tải ảnh (kiểm magic bytes, ≤ 5 MB), đăng ký có sức chứa và hàng chờ, ảnh khoá học / mentor (`/admin/media`) | Khoá dòng khi đăng ký; tự đôn người từ hàng chờ | ✅ xong (28/11) |
+| **M4** | Import CSV: tải lên, ghép cột, xem trước, chạy nền (> 500 dòng), file lỗi, chống trùng | Ghi đè theo `import_key`; chặn CSV injection | ✅ xong (28/11) |
+| **M5** | OAuth Outlook / Google, bot Discord, đồng bộ 30 phút + chạy tay, lịch sử đồng bộ, mã hoá token | Sự kiện đồng bộ chỉ đọc trong app; thử lại khi gặp 429 / 5xx | ✅ xong phần code, chưa chạy với key thật |
+| **M6** | FCM, tuỳ chọn thông báo, job nhắc lịch 5 phút (chống gửi trùng, giới hạn 10 tin / giờ), trang cá nhân, lọc lịch theo người | Không dồn tin cũ khi worker tắt rồi bật lại | ✅ xong phần code, chưa gửi push thật |
 
 ## Kết quả kiểm M0–M1 (chạy 27/11/2026)
 
@@ -23,6 +23,30 @@
 | `docker compose up -d db` → `db:migrate` → `db:seed` ×2 | ✅ migration chạy; seed lần 2 không tạo trùng (6 user, 7 role, 5 sự kiện) |
 | HTTP trên bản build production (15 bước) | ✅ health · chưa đăng nhập vào /dashboard → /login · sai mật khẩu 401 · đăng ký công khai 400 · admin vào được /admin/users · student → /forbidden ở /admin/users và /admin/import · chặn open-redirect · manifest, sw.js, /offline · header bảo mật · đăng xuất xong mất quyền vào · `audit_logs` có `auth.login` |
 | `docker compose -f docker-compose.yml up -d --build` | ✅ web, db, storage `healthy` · worker sẵn sàng 3 hàng đợi · web và worker chạy uid 1000 (không phải root) · đăng nhập qua container 200 · RustFS `/health` 200, console 200 · image web 333 MB |
+
+## Kết quả kiểm M2 (28/11/2026)
+
+| Kiểm | Kết quả |
+|---|---|
+| typecheck · lint | ✅ sạch |
+| Vitest | ✅ 24/24 (thêm 13 test: giờ Việt Nam, schema sự kiện, bộ lọc lịch) |
+| `next build` | ✅ 22 route (thêm `/api/events`, `/calendar/events/[id]`, `/new`, `/[id]/edit`, `/duties`, `/office-hours`) |
+| `/api/events` chưa đăng nhập | 401 · khoảng > 62 ngày → 400 · loại sự kiện lạ → 400 |
+| Hiển thị theo vai trò (10 ngày, seed 9 sự kiện) | admin 9 · student 6 (lớp của khoá, office hour, workshop; **không** thấy duty và lịch dạy) · mentor 4 (duty của mình) · lecturer 7 (lịch dạy + lớp mình dạy) · lab_coach 5 (duty + lab được phân) |
+| Chi tiết sự kiện không được xem | Student mở duty của mentor → **404** (không lộ là có tồn tại) |
+| Trang tạo / sửa | Student → /forbidden · admin → 200 |
+| Giới hạn đăng nhập | Đăng nhập dồn dập → 429 (Better Auth: vài lần / 10 giây cho endpoint đăng nhập) |
+| Giao diện FullCalendar trên trình duyệt | **Chưa kiểm bằng mắt** (phiên làm việc không có trình duyệt). Cần mở http://localhost:3000/calendar để xem |
+
+## Kết quả kiểm M3–M6 (28/11/2026)
+
+| Kiểm | Kết quả |
+|---|---|
+| Vitest | ✅ 73/73: thêm test magic bytes, luật đăng ký, CSV (mã hoá ký tự, tự ghép cột, ngày giờ, lỗi theo dòng, trùng trong file, trùng lịch, chống trùng khi nhập lại, CSV injection), mã hoá token (sửa dữ liệu bị phát hiện, sai key), URL OAuth tối thiểu, mapper Outlook / Google / Discord, `planSync` (tạo / cập nhật / gỡ / bỏ qua, nhập lại), `fetchWithRetry` (429, 5xx, 401 không thử lại, mất mạng), `planReminders` (đúng mốc, không dồn tin cũ, chống trùng, tuỳ chọn, giới hạn tần suất) |
+| `npm run test:integration` (PostgreSQL thật) | ✅ 11/11 |
+| HTTP | ✅ phân quyền 7 trang · OAuth: chặn student, chưa cấu hình, `state` giả · `/api/files`: 401 / 404 · lọc `userId` bị bỏ qua khi người gọi không phải admin / staff |
+| Worker | ✅ khởi động được, có 2 lịch: `calendar-sync */30`, `notification-reminder */5` |
+| Chưa kiểm | Đăng nhập OAuth thật, API Discord thật, gửi FCM thật (cần key), giao diện trên trình duyệt |
 
 ## Kế hoạch test các milestone sau
 
@@ -80,6 +104,10 @@ Vercel dùng được cho phần `web`. Khi đó `worker` vẫn phải chạy �
 - **Dark mode.**
 - **Giới hạn tần suất dùng chung nhiều instance** (lúc đó mới cân nhắc Redis).
 - **Xuất `.ics`** cho từng người.
+- **Dọn file đã xoá mềm khỏi kho lưu trữ** bằng một job định kỳ.
+- **Đồng bộ nhiều lịch** trong một tài khoản Outlook / Google (hiện chỉ đọc lịch chính); sự kiện cả ngày.
+- **Sự kiện bị xoá hẳn ở nguồn** nhưng không nằm trong khung đồng bộ (7 ngày trước đến 60 ngày sau) thì chưa tự gỡ.
+- **Staff được sửa** sự kiện và workshop theo phạm vi.
 
 ## Rủi ro bảo mật và cách giảm
 

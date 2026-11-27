@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { Loader2, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
@@ -13,7 +13,10 @@ export function SignOutButton() {
   return (
     <Button
       variant="ghost"
-      size="sm"
+      size="icon"
+      aria-label="Đăng xuất"
+      title="Đăng xuất"
+      className="text-muted-foreground hover:text-foreground"
       disabled={pending}
       onClick={async () => {
         setPending(true);
@@ -27,7 +30,7 @@ export function SignOutButton() {
         router.refresh();
       }}
     >
-      <LogOut /> Đăng xuất
+      {pending ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <LogOut className="size-5" aria-hidden />}
     </Button>
   );
 }
