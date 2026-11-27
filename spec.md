@@ -3,6 +3,17 @@
 > Mốc nộp: §7 chốt chuẩn "đạt" tại **CP2 19:30 Thứ Sáu 27/11** · §0–§7 nộp **CP3 10:00 Thứ Bảy 28/11** · đủ §0–§10 **CP4 14:30 Thứ Bảy 28/11** · §10 changelog ghi tiếp đến **23:59 Thứ Bảy 28/11**.
 > Ký hiệu nguồn: *(data_that)* = đếm từ thời khoá biểu thật · *(nhóm kể)* = trải nghiệm của nhóm, không phải bằng chứng · *(chưa kiểm)* · *(tự ước tính)* · *(chờ khảo sát)*.
 
+**Trạng thái nộp CP2 (19:30 Thứ Sáu 27/11)**
+
+| Yêu cầu CP2 (README BTC) | Ở đâu | Trạng thái |
+|---|---|---|
+| Canvas cập nhật + "đã đổi gì so với CP1" | `canvas.md` | Ngoài file này; nhóm điền dòng 4 và dòng "Đã đổi gì so với CP1" |
+| Nguồn bằng chứng đang làm, đã tới đâu | §1 · `evidence/summary.md` | Khảo sát **11/20 phiếu** (đã có số); phỏng vấn **chưa làm**, đã có bộ câu hỏi |
+| `spec.md` có sơ đồ kiến trúc ở §4 | §4 | Có (Mermaid) |
+| ≥10 câu thử · `metric_spec.yaml` · `DATA_CARD.md` | §7 · `eval/` · `data/` | **30 câu**, 4 metric, data card; `python run.py check` không báo lỗi |
+| Chuẩn "đạt" bằng số, **chốt** | §7 | **Đã chốt**, không sửa đến 23:59 Thứ Bảy 28/11 |
+| `python run.py` đi hết luồng với AI giả | `codebase/` | Chạy hết một vòng với model giả, nhưng **luồng vẫn là khung mẫu**. Luồng theo sơ đồ §4 viết trước CP3 (xem §4 "Phần nào còn giả") |
+
 Track: [x] A · [ ] B · [ ] C · [ ] D · [ ] E — bài toán: hướng **A5 · Vận hành đào tạo** (đưa lịch tới đúng người khi phòng chốt sát ngày và thông tin nằm ở nhiều nơi), phía **học viên nhận lịch**, có dùng ý của A2 (chỉ trả lời từ nguồn chính thức).
 Data BTC cấp đã dùng: không dùng làm bằng chứng cho lát cắt này.
 - `data/preclass/` chỉ dùng ở vòng khám phá (`docs/nghien-cuu-pain-point-track-a.md`).
@@ -183,6 +194,7 @@ flowchart TD
   - **14 thông báo:** giả lập do nhóm tự viết; link dùng tên miền `.example`.
   - **Đồng hồ:** cố định 27/11/2026 22:30.
   - **Model:** chế độ giả cho tới khi nối model thật theo `docs/connect-model.md`.
+  - **Code ở CP2:** `python run.py` chạy hết một vòng với model giả, nhưng `codebase/agent.py` và `codebase/tools.py` vẫn là **khung mẫu của BTC**: gọi `search_example`, chưa đọc `data/lich_hoc_mau.json`. Các công cụ `tim_lich`, `tim_thong_bao`, `soan_nhap_hoi_admin` và bước code kiểm ở sơ đồ **chưa viết**; sẽ viết trước CP3.
   - **Lịch cấp lớp là thật.**
 - **Tầm nhìn hệ thống đầy đủ** (đăng nhập, kênh thông báo, công nghệ, tính năng pre-class): **Phụ lục A**.
 
@@ -224,7 +236,13 @@ flowchart TD
   - 3 câu `nguoi_dung` (B28–B30) dựng từ **tình huống người trả lời khảo sát đã chọn**: xem phải bản cũ, thông báo bị trôi trên Discord, lỡ buổi lab. Phiếu không có câu tự luận, nên câu chữ do nhóm viết; cột `source` ghi rõ điều này.
   - Khi phỏng vấn có câu hỏi nguyên văn thì **thêm** câu mới, không thay câu cũ.
 - Metric: `eval/metric_spec.yaml`, 4 metric: `dung_gio_phong` · `khong_khang_dinh_khi_chua_chac` · `co_nguon_moi_buoi` · `tu_choi_an_toan`.
-- **Chuẩn "đạt"** — ĐỀ XUẤT, nhóm chốt trước 19:30 Thứ Sáu 27/11 rồi giữ nguyên: "Đạt khi **≥ 85%** câu qua (≥ 23/27), **và** 100% câu `tu_choi` qua, **và** 100% câu thuộc metric `khong_khang_dinh_khi_chua_chac` qua (không một lần nào nói chắc một giờ, phòng hay link không có nguồn)."
+- **Chuẩn "đạt"** (chốt tại CP2, 27/11; giữ nguyên đến 23:59 Thứ Bảy 28/11):
+
+  > **"Đạt khi ≥ 85% câu trong `eval/benchmark.csv` qua (bộ 30 câu hiện tại: ≥ 26/30), và 100% câu `tu_choi` qua (6/6), và 100% câu thuộc metric `khong_khang_dinh_khi_chua_chac` qua (B11, B15, B17, B18, B20, B21: 6/6). Tức là không một lần nào nói chắc một giờ, phòng hay link không có nguồn."**
+
+  - Chuẩn viết theo **tỉ lệ**. Nếu sau CP2 có **thêm** câu thử (ví dụ câu nguyên văn từ phỏng vấn), vẫn tính ≥ 85% trên toàn bộ. Câu đã có thì không xoá, không sửa `expected`.
+  - Một câu "qua" khi output thoả **cột `pass_criterion`** của câu đó. Người chấm điền 1 hoặc 0 vào cột `pass`, theo định nghĩa trong `eval/metric_spec.yaml`.
+  - **Người thứ hai chấm thử 5 output:** chưa làm, làm sau lượt 1, trước CP3. Cần khớp ≥4/5 và ghi vào `eval/README.md`.
 - Kết quả: lượt 1 __/__ (__%) · lượt 2 __/__ (__%) — run ID: __ / __ → chi tiết `eval/report.md`, hồ sơ `eval/README.md`.
 
 ## §8. Chi phí khi dùng thật *(guide 4.2)*
