@@ -38,3 +38,8 @@ data-btc/
 
 # Thời khoá biểu thật BTC gửi qua email: có mã sinh viên + tên viết tắt của học viên (dữ liệu cá nhân thật). KHÔNG commit
 Thoi_khoa_bieu_*.html
+
+# Công cụ agent cục bộ: không đẩy phần có email cá nhân hay cấu hình riêng của máy
+.agents/skills/git-local-sync/
+.agents/rules/git-auto-sync.md
+.claude/settings.local.json
