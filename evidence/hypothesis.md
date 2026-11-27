@@ -3,19 +3,16 @@
 > Điền ở guide bước 1.1. Ôn lại: ngày 2 · lab ngày 2.
 > Viết **trước** khi đọc dòng data đầu tiên hay hỏi người đầu tiên, để không sửa cho khớp kết quả. Kết quả ngược giả thuyết vẫn đủ điểm nếu số là thật.
 
-- Ngày giờ viết: 27/11/2026 11:05 — lúc này nhóm chưa nhận data BTC, chưa phỏng vấn hay khảo sát ai.
-- Người dùng chính (một vai cụ thể): học viên AI20K lớp L3 đang đi làm, tự học pre-class buổi tối sau giờ làm.
-- **Mình nghĩ:** học viên đi làm gặp khó khi tự học pre-class buổi tối, vì lúc kẹt một khái niệm thì đã ngoài giờ TA trả lời và không có ai giải thích bám đúng tài liệu khoá. Họ quay sang hỏi ChatGPT chung và chép đáp án. Hậu quả là nộp được bài nhưng không tự làm lại được, hoặc bỏ dở và nộp sát hạn.
-  - Giờ TA thật của khoá: chưa kiểm. Con số 08:00–22:00 lấy từ tài liệu dựng Day05, đó là tài liệu dựng chứ không phải số của khoá.
+- Ngày giờ viết: 27/11/2026, khoảng 16:55 (trước CP1 17:00)
+- Người dùng chính: học viên lớp L3A/L3B của khoá, cần biết lịch chính xác của một buổi sắp tới (LEC / LAB / office hour / mentor duty / workshop).
+- **Mình nghĩ:** học viên L3A/L3B gặp khó khi xác định giờ, phòng, link online của một buổi sắp tới vì thông tin nằm rải ở Outlook, Gmail, Discord và web Phoenix, không có một nơi nào chắc chắn là bản đúng và mới nhất; hậu quả là đến nhầm phòng, lỡ buổi hoặc mất thời gian dò từng nơi. Phía lab coach / giảng viên cũng gặp vấn đề tương tự vì khi đổi lịch hoặc đổi phòng họ không được báo trực tiếp.
 - **Có thể còn cách giải thích khác:**
-  1. Học tối chỉ là thói quen. Học viên kẹt nhưng tự gỡ được bằng tài liệu, nên không có hậu quả và không phải pain.
-  2. Pain thật nằm ở thông tin vận hành rải rác (hạn, format nộp, checkpoint) chứ không phải ở nội dung bài.
-  3. TA trả lời sáng hôm sau vẫn kịp: chậm nhưng không gây hậu quả.
-  4. Học viên chép đáp án vì thiếu thời gian chứ không phải vì thiếu người giải thích, nên một trợ lý giải thích cũng không đổi được hành vi.
-- **Mình đúng nếu thấy:** ≥2/3 học viên phỏng vấn (ngoài nhóm) kể được ≥1 lần trong 1 tháng qua họ kẹt bài ngoài giờ TA, rồi bỏ dở, nộp sát hạn, hoặc dán đáp án AI mà sau đó không tự làm lại được *(ngưỡng nhóm tự chọn)*.
-  - Nếu có data BTC: ≥30% câu hỏi trong log hỏi đáp được gửi ngoài giờ TA *(ngưỡng tự chọn, chốt trước khi mở data)*.
-  - **Mình sai nếu:** ≤1/3 người kể được một lần như vậy, hoặc phần lớn kể là đã tự gỡ được mà không có hậu quả (cách giải thích 1). Khi đó ghi lại vào `spec.md` §2, mục "hướng đã loại".
-- **Nguồn sẽ dùng** (≥1 nguồn đạt ngưỡng, guide 1.2): [x] đào data · [x] phỏng vấn ≥3 · [ ] khảo sát ≥20
-  - Nguồn chính: phỏng vấn 3–5 học viên lớp khác nhóm và 1 TA. Hỏi về lần gần nhất: khi nào, mất bao lâu, đã làm gì.
-  - Nguồn để kiểm lại: data BTC `data/preclass/` (nhật ký hành vi thật đã ẩn danh, 05–25/11/2026, 436 người có hoạt động). Nếu cần thêm thì dùng khảo sát ≥20 người qua nhóm chat lớp.
-  - *Sửa 27/11 sau khi đọc README data, chưa đọc dòng data nào:* bản trước ghi nhầm nguồn kiểm lại là `training-ops`. Bộ đó là data giả lập, BTC ghi rõ "không phải bằng chứng pain".
+  - Phần lớn học viên thực ra chỉ nhìn một nơi (ví dụ email) và lịch ít khi đổi, nên "phân tán" không phải nỗi đau chính.
+  - Nỗi đau chính là **đổi phòng / đổi giờ sát ngày** mà không có thông báo, chứ không phải nhiều nguồn.
+  - Học viên đã tự chép lịch vào Google Calendar hoặc nhắn nhau trong nhóm, nên không thấy phiền.
+  - Với lab coach / giảng viên, vấn đề có thể nằm ở quy trình báo đổi lịch (ai chịu trách nhiệm báo), chứ không phải ở công cụ.
+- **Mình đúng nếu thấy:**
+  - ≥2/3 học viên được phỏng vấn kể được **một lần trong 1 tháng qua** phải mở từ 2 nơi trở lên mới biết giờ / phòng của một buổi; và
+  - ≥60% (≥12/20) người trả khảo sát chọn "phải xem từ 2 nơi trở lên" hoặc "từng đến nhầm phòng / lỡ buổi vì thông tin cũ".
+  - *(Các ngưỡng này do nhóm tự chọn, có thể chỉnh trước khi bắt đầu hỏi, không chỉnh sau khi đã có kết quả.)*
+- **Nguồn sẽ dùng** (≥1 nguồn đạt ngưỡng, guide 1.2): [ ] đào data · [x] phỏng vấn ≥3 · [x] khảo sát ≥20 — nguồn chính: phỏng vấn ≥3 học viên L3A/L3B (kèm 1–2 lab coach / giảng viên để hỏi chuyện đổi lịch, đổi phòng) · nguồn để kiểm lại: khảo sát ≥20 học viên. `data/training-ops/` (data giả lập) chỉ dùng để hình dung workflow và dựng bản thử, **không** dùng làm bằng chứng pain.
