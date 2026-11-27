@@ -1,0 +1,98 @@
+# Base stack (production-like). For local development the override file adds hot reload,
+# Mailpit and Adminer automatically: `docker compose up -d`.
+# All secrets come from .env (copy .env.example). Host ports bind to 127.0.0.1 only.
+name: vinuni-schedule
+
+x-app-env: &app-env
+  NODE_ENV: ${NODE_ENV:-production}
+  DATABASE_URL: postgres://${POSTGRES_USER:?set in .env}:${POSTGRES_PASSWORD:?set in .env}@db:5432/${POSTGRES_DB:-vinuni_schedule}
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set in .env}
+  BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+  STORAGE_DRIVER: s3
+  S3_ENDPOINT: http://storage:9000
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_BUCKET: ${S3_BUCKET:-vinuni-schedule}
+  S3_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY:?set in .env}
+  S3_SECRET_ACCESS_KEY: ${STORAGE_SECRET_KEY:?set in .env}
+  S3_FORCE_PATH_STYLE: "true"
+  INTEGRATION_TOKEN_KEY: ${INTEGRATION_TOKEN_KEY:-}
+  SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+  SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+  SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
+
+services:
+  web:
+    build: { context: ., target: runner }
+    environment: *app-env
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
+    depends_on:
+      db: { condition: service_healthy }
+      storage: { condition: service_healthy }
+    networks: [backend]
+    restart: unless-stopped
+
+  worker:
+    build: { context: ., target: worker }
+    environment: *app-env
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [backend]
+    restart: unless-stopped
+
+  db:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-vinuni_schedule}
+    volumes: ["db_data:/var/lib/postgresql"] # PostgreSQL 18+ layout
+    ports: ["127.0.0.1:${DB_PORT:-5433}:5432"] # 5433 on the host avoids clashing with a local Postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [backend]
+    restart: unless-stopped
+
+  # S3-compatible storage. MinIO's Docker Hub image is no longer published (checked 27/11/2026),
+  # so we use RustFS (MinIO-compatible API + web console). Any S3 store works: R2 / S3 in production.
+  storage-permissions:
+    image: alpine:3
+    command: ["sh", "-c", "chown -R 10001:10001 /data"]
+    volumes: ["storage_data:/data"]
+    networks: [backend]
+
+  storage:
+    image: rustfs/rustfs:1.0.7
+    depends_on:
+      storage-permissions: { condition: service_completed_successfully }
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?set in .env}
+      RUSTFS_SECRET_KEY: ${STORAGE_SECRET_KEY:?set in .env}
+    volumes: ["storage_data:/data"]
+    ports:
+      - "127.0.0.1:${STORAGE_API_PORT:-9000}:9000"
+      - "127.0.0.1:${STORAGE_CONSOLE_PORT:-9001}:9001"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks: [backend]
+    restart: unless-stopped
+
+  # No Redis: background jobs use pg-boss (queue tables inside PostgreSQL). Add Redis only
+  # if a real need appears (e.g. distributed rate limiting across many web instances).
+
+networks:
+  backend: {}
+
+volumes:
+  db_data: {}
+  storage_data: {}

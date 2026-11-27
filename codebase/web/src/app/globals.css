@@ -1,0 +1,93 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-sans);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  /* VinUni extras */
+  --color-brand-red: var(--brand-red);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-ev-class: var(--ev-class);
+  --color-ev-teaching: var(--ev-teaching);
+  --color-ev-mentor: var(--ev-mentor);
+  --color-ev-workshop: var(--ev-workshop);
+  --color-ev-office: var(--ev-office);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+/* VinUni palette: Delf Blue #35426E (primary), Mahogany Red #C4232A (accent, used sparingly). */
+:root {
+  --background: #f7f8fa;
+  --foreground: #1f2937;
+  --card: #ffffff;
+  --card-foreground: #1f2937;
+  --popover: #ffffff;
+  --popover-foreground: #1f2937;
+  --primary: #35426e;
+  --primary-foreground: #ffffff;
+  --secondary: #eef0f5;
+  --secondary-foreground: #35426e;
+  --muted: #f1f2f5;
+  --muted-foreground: #6b7280;
+  --accent: #eef0f5;
+  --accent-foreground: #35426e;
+  --destructive: #c4232a;
+  --border: #e5e7eb;
+  --input: #e5e7eb;
+  --ring: #35426e;
+  --radius: 0.625rem;
+
+  --brand-red: #c4232a;
+  --success: #e7f4ec;
+  --success-foreground: #2f6b47;
+  --warning: #fdf5e1;
+  --warning-foreground: #8a6116;
+
+  /* Soft, non-neon event colours (background tint; text stays dark) */
+  --ev-class: #e6eaf4;
+  --ev-teaching: #e8f2ec;
+  --ev-mentor: #f3ecf7;
+  --ev-workshop: #fbeeee;
+  --ev-office: #fdf5e1;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
