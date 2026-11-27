@@ -12,7 +12,7 @@
 | `spec.md` có sơ đồ kiến trúc ở §4 | §4 | Có (Mermaid) |
 | ≥10 câu thử · `metric_spec.yaml` · `DATA_CARD.md` | §7 · `eval/` · `data/` | **30 câu**, 4 metric, data card; `python run.py check` không báo lỗi |
 | Chuẩn "đạt" bằng số, **chốt** | §7 | **Đã chốt**, không sửa đến 23:59 Thứ Bảy 28/11 |
-| `python run.py` đi hết luồng với AI giả | `codebase/` | Chạy hết một vòng với model giả, nhưng **luồng vẫn là khung mẫu**. Luồng theo sơ đồ §4 viết trước CP3 (xem §4 "Phần nào còn giả") |
+| `python run.py` đi hết luồng với AI giả | `codebase/` | **Luồng theo sơ đồ §4 đã viết** (27/11 tối), chạy hết với model giả; `eval --try` gọi model 1 lần + 2 công cụ mỗi câu. **Chờ API key** để gọi model thật |
 
 Track: [x] A · [ ] B · [ ] C · [ ] D · [ ] E — bài toán: hướng **A5 · Vận hành đào tạo** (đưa lịch tới đúng người khi phòng chốt sát ngày và thông tin nằm ở nhiều nơi), phía **học viên nhận lịch**, có dùng ý của A2 (chỉ trả lời từ nguồn chính thức).
 Data BTC cấp đã dùng: không dùng làm bằng chứng cho lát cắt này.
@@ -165,7 +165,7 @@ flowchart TD
   | `tim_lich` | mã HV, ngày (hoặc khoảng ngày) | Các buổi của lớp trong ngày: tên, giờ, online hay không, phòng của mã HV, có phải phòng dự phòng không. Không tìm thấy mã thì trả rỗng | Không |
   | `tim_thong_bao` | lớp, ngày | Thông báo liên quan: mã, kênh, có chính thức không, thời gian, nội dung | Không |
   | `soan_nhap_hoi_admin` | mã HV, buổi, lý do (các nguồn đang lệch) | Bản nháp câu hỏi, ghi "CHỜ ADMIN DUYỆT" | **Có, nên chỉ tạo nháp**, không gửi |
-  | `xuat_ics` *(nếu kịp)* | mã HV, từ ngày, đến ngày | File `.ics` trên máy, chỉ gồm buổi "đã chốt" hoặc "có thay đổi" | Không (chỉ ghi file trên máy) |
+  | `xuat_ics` *(chưa làm)* | mã HV, từ ngày, đến ngày | File `.ics` trên máy, chỉ gồm buổi "đã chốt" hoặc "có thay đổi" | Không (chỉ ghi file trên máy) |
 
 - **Mức tự động:** [ ] AI gợi ý, người quyết · [x] AI tự làm khi chắc, chuyển người khi không · [ ] AI tự làm.
   - Trả lời học viên là việc rẻ và sửa được, nên AI tự trả lời khi có nguồn rõ.
@@ -194,7 +194,9 @@ flowchart TD
   - **14 thông báo:** giả lập do nhóm tự viết; link dùng tên miền `.example`.
   - **Đồng hồ:** cố định 27/11/2026 22:30.
   - **Model:** chế độ giả cho tới khi nối model thật theo `docs/connect-model.md`.
-  - **Code ở CP2:** `python run.py` chạy hết một vòng với model giả, nhưng `codebase/agent.py` và `codebase/tools.py` vẫn là **khung mẫu của BTC**: gọi `search_example`, chưa đọc `data/lich_hoc_mau.json`. Các công cụ `tim_lich`, `tim_thong_bao`, `soan_nhap_hoi_admin` và bước code kiểm ở sơ đồ **chưa viết**; sẽ viết trước CP3.
+  - **Code:** `codebase/agent.py` (workflow 7 bước), `codebase/tools.py` (`tim_lich`, `tim_thong_bao`, `soan_nhap_hoi_admin`), `codebase/ai.py` (openai / anthropic / gemini / ollama qua `.env`).
+  - **Chưa có API key thì model ở chế độ giả:** bước AI không ra JSON, nên code trả **câu trả lời dự phòng** dựng từ thời khoá biểu, có ghi rõ "Trả lời dự phòng". Lượt chạy kiểu này không tính.
+  - **Bước code kiểm câu trả lời đã có test:** `python -m unittest codebase/test_agent.py`, 10 test, giả lập model trả lời tốt và xấu (bịa phòng, bịa link, lộ mã người khác, bỏ sót lệch nguồn, không ra JSON).
   - **Lịch cấp lớp là thật.**
 - **Tầm nhìn hệ thống đầy đủ** (đăng nhập, kênh thông báo, công nghệ, tính năng pre-class): **Phụ lục A**.
 
@@ -291,6 +293,7 @@ flowchart TD
 | Thời điểm | Đổi gì | Vì sao (trỏ về câu thử / lỗi / bằng chứng nào) |
 |---|---|---|
 | 27/11 tối (__:__) | Thêm câu thử B28–B30 (nguồn `nguoi_dung`). Không sửa hay xoá câu cũ, không đổi metric hay chuẩn "đạt" | Khảo sát đợt 1 (n = 11) cho thấy 3 tình huống chưa có trong bộ câu thử: xem phải bản cũ, thông báo trôi trên Discord, lỡ buổi lab |
+| 27/11 tối (__:__) | Viết luồng thật theo sơ đồ §4 trong `codebase/` (thay khung mẫu), thêm `codebase/test_agent.py`. Không đổi câu thử, metric hay chuẩn "đạt" | Spec §4; bản CP2 mới chạy được khung mẫu |
 | 27/11 tối (__:__) | §1, §2: điền số khảo sát đợt 1; §A.4: bỏ Zalo OA, chuyển kênh chính sang web app cài lên điện thoại (PWA) | `evidence/summary.md`: câu 12 có 9/11 muốn mobile app; chỉ 2/11 phải xem ≥2 nơi cho giờ và phòng, nên đổi trọng tâm sang thay đổi sát giờ |
 
 **Sau CP4 (đến 23:59 Thứ Bảy 28/11)**
