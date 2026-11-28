@@ -77,9 +77,18 @@ Mỗi dòng đã được đọc lại và đối chiếu với bản lưu trang
 - Trang ghi giờ cao điểm: 01:00–04:00 và 06:00–10:00 UTC, thứ Hai–thứ Sáu, trừ ngày lễ Trung Quốc, tức **08:00–11:00 và 13:00–17:00 giờ Việt Nam** (UTC + 7); ngoài khung đó giá bằng một nửa. Nhóm nhắm người dùng Việt Nam ban ngày nên tính **giá cao điểm** cho kịch bản cơ sở.
 - Bộ đề **không kiểm** việc trọng số mô hình DeepSeek có công khai hay không; ở đây chỉ coi là một API có giá.
 
+### Groq — giá công bố cho gói API tính phí
+
+| Model ID | Vào | Ra |
+|---|---:|---:|
+| `openai/gpt-oss-20b` | $0.075 / 1M token | $0.30 / 1M token |
+| `openai/gpt-oss-120b` | $0.15 / 1M token | $0.60 / 1M token |
+
+Nguồn: [Groq GPT-OSS 20B](https://console.groq.com/docs/model/openai/gpt-oss-20b), [Groq GPT-OSS 120B](https://console.groq.com/docs/model/openai/gpt-oss-120b), kiểm tra 28/11/2026. Đây là giá tương đương nếu dùng API tính phí; lượt benchmark hiện dùng hạn mức miễn phí nên không khẳng định đã phát sinh khoản thanh toán này.
+
 ### Chưa có trong bảng (chưa kiểm được trang giá chính thức)
 
-Groq (ngày 25/11 groq.com/pricing chỉ hiện trang giới thiệu, không có bảng giá); Mistral, xAI, Together, OpenRouter, nhà cung cấp Việt Nam: chưa kiểm. Nhóm dùng các mô hình này thì tự ghi giá + link + ngày xem.
+Mistral, xAI, Together, OpenRouter, nhà cung cấp Việt Nam: chưa kiểm. Nhóm dùng các mô hình này thì tự ghi giá + link + ngày xem.
 
 ## 2. Nối model và đo token
 

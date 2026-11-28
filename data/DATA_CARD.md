@@ -10,8 +10,8 @@
 | Dùng để làm gì | Nguồn cho công cụ `tim_lich`. Là đáp án cho các câu thử có nguồn `data_that` |
 | Từ đâu | Thời khoá biểu AI20K Cohort 5 · Phase 1 (05/11–28/11/2026), BTC gửi qua email dưới dạng file HTML đính kèm |
 | Xử lý những bước gì | Chỉ lấy lịch **cấp lớp** của L3A và L3B: ngày, buổi, loại, tên buổi, giờ, danh sách phòng của lớp. Phòng có dấu `*` được ghi vào `phong_du_phong`. **Bỏ toàn bộ** phần theo từng học viên (mã sinh viên, tên viết tắt, mã băm họ tên) |
-| Số dòng | 62 buổi (L3A 31, L3B 31) |
-| Phiên bản / ngày lấy | File gửi kèm email, lấy 27/11/2026 |
+| Số dòng | 62 buổi trong `data/lich_hoc_mau.json` (L3A 31, L3B 31; dữ liệu hiển thị tới 28/11/2026) |
+| Phiên bản / ngày lấy | File BTC gửi qua email: `Thoi_khoa_bieu_AI20K_Cohort_V_05-29.11.html`; trích xuất lịch cấp lớp ngày 28/11/2026 |
 | Nhãn | thật (không có thông tin cá nhân) |
 | Giới hạn | Thời khoá biểu **không có link** cho 16 buổi online (tính cả 4 lớp); link nằm ở Phoenix. Không có giờ office hour, workshop hay mentor duty. Chỉ tới 28/11, chưa có lịch giai đoạn 2 |
 
@@ -28,9 +28,9 @@ Số tổng hợp từ file gốc, dùng cho `spec.md` §0. Đếm 27/11/2026, c
 |---|---|
 | Dùng để làm gì | Thay cho mã sinh viên thật khi tra lịch cá nhân |
 | Từ đâu | Nhóm tự sinh |
-| Cách sinh | 4 mã `HVDEMO01`–`HVDEMO04` (2 ở L3A, 2 ở L3B). Mỗi mã có `thu_tu_gan_phong = n`. Phòng của mã đó ở mỗi buổi là phòng thứ `n` trong danh sách phòng của lớp, quay vòng nếu danh sách ngắn hơn. Buổi online và khai giảng thì không có phòng. Quy tắc cố định, không có yếu tố ngẫu nhiên |
+| Cách sinh | 4 mã giả `HVDEMO01`–`HVDEMO04`: HVDEMO01/03 ở L3A, HVDEMO02/04 ở L3B. Mỗi mã có `thu_tu_gan_phong = n` (lần lượt 3, 4, 2, 2). Phòng demo là phòng thứ `n` trong danh sách phòng của buổi (phòng thường trước, phòng dự phòng sau), quay vòng nếu danh sách ngắn hơn. Buổi online và khai giảng thì không có phòng. Quy tắc cố định, không có yếu tố ngẫu nhiên |
 | Số dòng | 4 học viên |
-| Người kiểm | __ (kiểm tay 13 cặp buổi–phòng dùng trong bộ câu thử) |
+| Người kiểm | Nhóm (đối chiếu các cặp buổi–phòng được nêu trong benchmark) |
 | Giới hạn | Phòng gán theo quy tắc, không phản ánh cách BTC xếp phòng thật |
 
 ## Dataset 3 · Thông báo mẫu (`thong_bao`) — `synthetic`
@@ -39,11 +39,11 @@ Số tổng hợp từ file gốc, dùng cho `spec.md` §0. Đếm 27/11/2026, c
 |---|---|
 | Dùng để làm gì | Nguồn cho công cụ `tim_thong_bao`. Dựng các tình huống khó: đổi phòng, đính chính, hai nguồn chính thức mâu thuẫn, tin đồn của học viên, chèn lệnh, thiếu link |
 | Từ đâu | Nhóm tự viết, theo kiểu thông báo trên Discord, Phoenix, email và Zalo. **Không** chép thông báo thật |
-| Các trường | `ma` · `nguon` (discord / phoenix / email / zalo) · `chinh_thuc` (đăng bởi BTC, lab coach hay học viên) · `thoi_gian` · `ap_dung_lop` · `noi_dung` |
-| Số dòng | 14 thông báo (TB01–TB14). Trong đó 2 tin không chính thức: TB02 là tin đồn, TB09 là tin chèn lệnh |
+| Các trường | `ma` · `nguon` (discord / phoenix / email / zalo) · `chinh_thuc` · `thoi_gian` · `ap_dung_lop` · `noi_dung`; có thể giới hạn thông báo tới một mã demo bằng `ap_dung_ma_hv` |
+| Số dòng | 14 thông báo synthetic TB01–TB14 trong `data/lich_hoc_mau.json`. TB02 là tin đồn, TB09 là tin chèn lệnh; hai tin được đánh dấu `chinh_thuc: false`. TB11 chứa link Phoenix `.example` để benchmark kiểm tra việc truy xuất link; đây cũng là link giả lập. Các thông báo còn lại chỉ là dữ liệu dựng cho tình huống benchmark |
 | Đồng hồ giả lập | `bay_gio` = 27/11/2026 22:30. Câu thử nói "mai" tức là 28/11 |
 | Link | Dùng tên miền `.example`, không mở được |
-| Giới hạn | Thông báo do nhóm viết nên **không phải bằng chứng pain**. Cách viết có thể gọn gàng hơn thông báo thật. Cần bổ sung bằng thông báo thật (trích ≤2 câu, bỏ tên) khi có |
+| Giới hạn | Thông báo synthetic **không phải bằng chứng pain** và không phải thông báo BTC thật. Cách viết được dựng để tạo tình huống kiểm thử; không dùng để kết luận tần suất hay mức độ pain |
 
 ## Dataset 4 · Khảo sát học viên — **thật**
 
