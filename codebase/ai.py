@@ -13,7 +13,10 @@ Chế độ giả (MODEL_PROVIDER trống hoặc fake): trả câu giả, model 
 Nhà cung cấp đang dùng: openrouter (API theo định dạng OpenAI). Key đọc từ .env (không commit).
 """
 import json
+import json
 import os
+import urllib.error
+import urllib.request
 import urllib.error
 import urllib.request
 
@@ -42,35 +45,94 @@ load_env()
 MODEL_PROVIDER = (os.environ.get("MODEL_PROVIDER") or "fake").strip().lower()
 MODEL_NAME = (os.environ.get("MODEL_NAME") or "").strip()
 API_KEY = (os.environ.get("API_KEY") or "").strip()
+GROQ_API_KEY = (os.environ.get("GROQ_API_KEY") or "").strip()
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 
-def post_json(url, headers, body, timeout=90):
-    """Gửi POST JSON, trả về JSON phản hồi. Chỉ dùng thư viện chuẩn (urllib)."""
-    req = urllib.request.Request(
-        url, data=json.dumps(body).encode("utf-8"), method="POST",
-        headers=dict({"Content-Type": "application/json"}, **headers))
+def call_openrouter(system: str, user: str) -> dict:
+    """Gọi OpenRouter theo API tương thích OpenAI, trả text và token thực từ usage."""
+    if not API_KEY:
+        raise RuntimeError("Thiếu API_KEY trong .env để gọi OpenRouter")
+    if not MODEL_NAME:
+        raise RuntimeError("Thiếu MODEL_NAME trong .env (ví dụ google/gemma-4-31b-it:free)")
+
+    messages = ([{"role": "system", "content": system}] if system else [])
+    messages.append({"role": "user", "content": user})
+    body = json.dumps({"model": MODEL_NAME, "messages": messages}).encode("utf-8")
+    request = urllib.request.Request(
+        OPENROUTER_URL,
+        data=body,
+        method="POST",
+        headers={
+            "Authorization": "Bearer " + API_KEY,
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://github.com/tandat411/K5-Day15-L3A-LT2D",
+            "X-Title": "LT2D schedule assistant",
+        },
+    )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            data = json.loads(r.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        raise RuntimeError("HTTP %d: %s" % (e.code, e.read().decode("utf-8", "replace")[:300]))
-    if SHOW_RAW:
-        print(json.dumps(data, ensure_ascii=False, indent=2)[:3000])
-    return data
+        with urllib.request.urlopen(request, timeout=90) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", "replace")[:500]
+        raise RuntimeError("OpenRouter HTTP %d: %s" % (error.code, detail)) from error
+    except (urllib.error.URLError, TimeoutError) as error:
+        raise RuntimeError("Không kết nối được OpenRouter: %s" % error) from error
+
+    try:
+        text = data["choices"][0]["message"]["content"]
+        usage = data["usage"]
+        tokens_in = int(usage["prompt_tokens"])
+        tokens_out = int(usage["completion_tokens"])
+    except (KeyError, IndexError, TypeError, ValueError) as error:
+        raise RuntimeError("OpenRouter trả phản hồi thiếu text hoặc usage token") from error
+    if not isinstance(text, str):
+        raise RuntimeError("OpenRouter trả nội dung không phải văn bản")
+    return {"text": text, "tokens_in": tokens_in, "tokens_out": tokens_out}
 
 
-def call_openrouter(system, user):
-    """OpenRouter dùng định dạng chat/completions của OpenAI. Trả {"text", "tokens_in", "tokens_out"}."""
-    messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": user}]
-    data = post_json(
-        URL_OPENROUTER,
-        {"Authorization": "Bearer " + API_KEY, "X-Title": "LT2D lich hoc"},
-        {"model": MODEL_NAME, "messages": messages, "temperature": 0, "max_tokens": 4000})
-    if "error" in data and "choices" not in data:
-        raise RuntimeError("OpenRouter: %s" % json.dumps(data["error"], ensure_ascii=False)[:300])
-    text = data["choices"][0]["message"].get("content") or ""
-    u = data["usage"]
-    return {"text": text, "tokens_in": u["prompt_tokens"], "tokens_out": u["completion_tokens"]}
+def call_groq(system: str, user: str) -> dict:
+    """Gọi Groq bằng chat completions API tương thích OpenAI."""
+    if not GROQ_API_KEY:
+        raise RuntimeError("Thiếu GROQ_API_KEY trong .env để gọi Groq")
+    if not MODEL_NAME:
+        raise RuntimeError("Thiếu MODEL_NAME trong .env (ví dụ openai/gpt-oss-120b)")
+
+    messages = ([{"role": "system", "content": system}] if system else [])
+    messages.append({"role": "user", "content": user})
+    body = json.dumps({"model": MODEL_NAME, "messages": messages}).encode("utf-8")
+    request = urllib.request.Request(
+        GROQ_URL,
+        data=body,
+        method="POST",
+        headers={
+            "Authorization": "Bearer " + GROQ_API_KEY,
+            "Content-Type": "application/json",
+            # Cloudflare có thể chặn User-Agent mặc định Python-urllib (HTTP 403 / 1010).
+            # Dùng nhận diện ứng dụng minh bạch, không giả lập trình duyệt.
+            "User-Agent": "LT2D-schedule-assistant/1.0",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", "replace")[:500]
+        raise RuntimeError("Groq HTTP %d: %s" % (error.code, detail)) from error
+    except (urllib.error.URLError, TimeoutError) as error:
+        raise RuntimeError("Không kết nối được Groq: %s" % error) from error
+
+    try:
+        text = data["choices"][0]["message"]["content"]
+        usage = data["usage"]
+        tokens_in = int(usage["prompt_tokens"])
+        tokens_out = int(usage["completion_tokens"])
+    except (KeyError, IndexError, TypeError, ValueError) as error:
+        raise RuntimeError("Groq trả phản hồi thiếu text hoặc usage token") from error
+    if not isinstance(text, str):
+        raise RuntimeError("Groq trả nội dung không phải văn bản")
+    return {"text": text, "tokens_in": tokens_in, "tokens_out": tokens_out}
 
 
 @model_call
@@ -78,10 +140,17 @@ def call_model(system: str, user: str) -> dict:
     if MODEL_PROVIDER == "fake":
         last = (user.strip().splitlines() or [""])[-1]
         return {"text": "[câu trả lời giả — chưa nối model] " + last[:60], "model": "fake", "tokens_in": 0, "tokens_out": 0}
+
     if MODEL_PROVIDER == "openrouter":
-        r = call_openrouter(system, user)
-        return {"text": r["text"], "model": MODEL_NAME,
-                "tokens_in": int(r["tokens_in"]), "tokens_out": int(r["tokens_out"])}
+        result = call_openrouter(system, user)
+        return {"text": result["text"], "model": MODEL_NAME,
+                "tokens_in": result["tokens_in"], "tokens_out": result["tokens_out"]}
+
+    if MODEL_PROVIDER == "groq":
+        result = call_groq(system, user)
+        return {"text": result["text"], "model": MODEL_NAME,
+                "tokens_in": result["tokens_in"], "tokens_out": result["tokens_out"]}
+
     raise NotImplementedError(
-        "chưa viết phần gọi model cho MODEL_PROVIDER=%s trong codebase/ai.py — xem docs/connect-model.md"
+        "chưa hỗ trợ MODEL_PROVIDER=%s trong codebase/ai.py — xem docs/connect-model.md"
         % MODEL_PROVIDER)

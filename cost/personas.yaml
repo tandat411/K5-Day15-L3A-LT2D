@@ -1,45 +1,44 @@
-# Mô phỏng chi phí khi dùng thật — nhóm LT2D (trợ lý lịch học).
-# Mọi số có nguồn hoặc ghi rõ "(tự ước tính)".
-# Chạy: python run.py simulate --try   (10 phiên, kiểm khung — làm trước CP3)
-#       python run.py simulate         (đủ số phiên dưới đây — bản nộp CP4)
+# Mô phỏng chi phí khi đưa trợ lý lịch vào sử dụng.
+# Lượt benchmark đo token trên Groq openai/gpt-oss-120b; giá bên dưới là giá API công bố,
+# không phải khoản đã trả trong lượt dùng hạn mức miễn phí.
 
-sessions: 50 # số phiên mô phỏng — bản nộp ≥50
-seed: 42 # giữ cố định để chạy lại ra cùng chuỗi phiên
+sessions: 50
+seed: 42
 
-users: # số người dùng thật nếu đưa vào dùng — 3 kịch bản ở quy mô thật của khoá
-  low: 300
-  base: 700
-  high: 1083
-  source: "base 700: lớp L3 hơn 700 học viên (README hackathon, guide 4.2). high 1083: số học viên trong bảng tra thời khoá biểu của 4 lớp (data/DATA_CARD.md, đếm 27/11/2026). low 300: (tự ước tính) khoảng 40% học viên L3 dùng thường xuyên."
+users:
+  low: 360 # chỉ L3A
+  base: 721 # L3A + L3B
+  high: 1083 # cả 4 lớp; kịch bản mở rộng
+  source: "data_that: data/DATA_CARD.md ghi L3A 360, L3B 361, L2A 220, L2B 142; low là L3A, base là L3A+L3B, high là cả 4 lớp."
 
-personas: # ≥3 kiểu người dùng; share cộng lại = 1
-  - name: xem_moi_toi
-    share: 0.2 # (tự ước tính)
-    uses_per_month: 22 # tối đa theo số ngày học trong tháng (data_that: 22 ngày học, spec.md §0)
-    turns_per_session: 1 # (tự ước tính) hỏi một lần tối trước ngày học
-    source: "uses_per_month: 22 ngày học (data_that, data/DATA_CARD.md). share và turns: (tự ước tính), chưa có số đo."
-  - name: hoi_khi_co_doi
-    share: 0.5 # (tự ước tính)
-    uses_per_month: 6 # (tự ước tính)
-    turns_per_session: 2 # (tự ước tính) hỏi rồi hỏi lại để xác nhận
-    source: "Dựa trên khảo sát n = 11 (evidence/survey/results.csv): 7/11 biết tin đổi lịch qua nhóm chat hoặc hỏi bạn, tức là chỉ hỏi khi nghe có thay đổi. Con số 6 phiên / tháng, share 0.5 và 2 lượt: (tự ước tính)."
-  - name: it_dung
-    share: 0.3 # (tự ước tính)
-    uses_per_month: 2 # (tự ước tính)
-    turns_per_session: 1 # (tự ước tính)
-    source: "(tự ước tính), chưa có số đo; sẽ cập nhật khi có thêm khảo sát hoặc phỏng vấn."
-# Mỗi lượt hỏi lấy ngẫu nhiên một đầu vào trong eval/benchmark.csv (type thuong và kho).
+personas:
+  - name: dung_it
+    share: 0.5
+    uses_per_month: 4
+    turns_per_session: 1
+    source: "(tự ước tính) tần suất và tỷ trọng chưa được khảo sát; dùng 4 phiên/tháng làm kịch bản thưa."
+  - name: dung_vua
+    share: 0.3
+    uses_per_month: 10
+    turns_per_session: 2
+    source: "(tự ước tính) tần suất, tỷ trọng và lượt hỏi tiếp; kịch bản dùng vừa."
+  - name: dung_nhieu
+    share: 0.2
+    uses_per_month: 22
+    turns_per_session: 3
+    source: "(tự ước tính) tần suất, tỷ trọng và lượt hỏi tiếp; 22 phiên/tháng lấy trần theo 22 ngày học trong giai đoạn trên lịch BTC."
 
-prices: # USD / 1 triệu token — chép từ further-reading/model-prices.md và model-prices.csv, ≥2 mức model
-  - model: deepseek/deepseek-v4.1-flash-1017
-    input: 0.30
-    output: 1.20
-    source: "Model đang dùng để chạy qua OpenRouter. Giá lấy theo DeepSeek API deepseek-flash giờ cao điểm (https://api-docs.deepseek.com/quick_start/pricing · xem 25/11/2026, trong further-reading/model-prices.md). Chưa kiểm giá trên OpenRouter nên đây là (tự ước tính)."
-  - model: gemini-3.1-flash-lite
-    input: 0.25
-    output: 1.50
-    source: "https://ai.google.dev/gemini-api/docs/pricing · xem 25/11/2026 (further-reading/model-prices.csv). Token đo trên model khác, tính theo giá model này."
-  - model: gemini-4-hydrogen
-    input: 1.50
-    output: 7.50
-    source: "https://ai.google.dev/gemini-api/docs/pricing · xem 25/11/2026 (further-reading/model-prices.csv). Mức model lớn để so sánh. Token đo trên model khác, tính theo giá model này."
+# USD / 1 triệu token; đo trên gpt-oss-120b, tính thêm kịch bản model nhẹ hơn.
+prices:
+  - model: openai/gpt-oss-20b
+    input: 0.075
+    output: 0.30
+    source: "Groq model pricing: https://console.groq.com/docs/model/openai/gpt-oss-20b · kiểm tra 28/11/2026."
+  - model: openai/gpt-oss-120b
+    input: 0.15
+    output: 0.60
+    source: "Groq model pricing: https://console.groq.com/docs/model/openai/gpt-oss-120b · kiểm tra 28/11/2026."
+
+usd_to_vnd:
+  rate:
+  source:
