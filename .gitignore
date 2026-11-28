@@ -35,3 +35,6 @@ evidence/**/raw-*
 # Nguyên file data BTC cấp (data/preclass, data/training-ops… của repo đề): để ở đây, không commit
 data-btc
 data-btc/
+
+# Thời khoá biểu thật BTC gửi qua email: có mã sinh viên + tên viết tắt của học viên (dữ liệu cá nhân thật). KHÔNG commit
+Thoi_khoa_bieu_*.html
