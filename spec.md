@@ -1,4 +1,4 @@
-# AI SPEC — Trợ lý lịch học cá nhân: gom thời khoá biểu và thông báo nhiều nguồn · Nhóm LT2D · Phòng __ · Zone __
+# AI SPEC — PWA lịch học và vận hành đào tạo theo vai trò · Lát cắt hackathon: trợ lý lịch học cá nhân · Nhóm LT2D · Phòng __ · Zone __
 
 > Mốc nộp: §7 chốt chuẩn "đạt" tại **CP2 19:30 Thứ Sáu 27/11** · §0–§7 nộp **CP3 10:00 Thứ Bảy 28/11** · đủ §0–§10 **CP4 14:30 Thứ Bảy 28/11** · §10 changelog ghi tiếp đến **23:59 Thứ Bảy 28/11**.
 > Ký hiệu nguồn: *(data_that)* = đếm từ thời khoá biểu thật · *(nhóm kể)* = trải nghiệm của nhóm, không phải bằng chứng · *(chưa kiểm)* · *(tự ước tính)* · *(chờ khảo sát)*.
@@ -20,6 +20,19 @@ Data BTC cấp đã dùng: không dùng làm bằng chứng cho lát cắt này.
 - `data/training-ops/` là **giả lập**, chỉ dùng để hình dung workflow đổi lịch, đổi phòng. Canvas CP1 dòng 4 cũng ghi rõ: không tính là bằng chứng pain.
 - Nguồn thật của lát cắt là thời khoá biểu BTC gửi qua email (xem `data/DATA_CARD.md`).
 - Bám theo bản CP1 đã nộp: `canvas.md` và `evidence/hypothesis.md` (27/11, 16:55).
+
+## Tầm nhìn sản phẩm và phạm vi lát cắt
+
+**Tầm nhìn tổng thể:** xây dựng ứng dụng web có thể cài lên màn hình chính như một PWA, với lịch và chức năng quản lý phù hợp theo vai trò:
+
+- **Sinh viên:** xem lịch học và các workshop, office hour, mentor duty có liên quan đến mình.
+- **Giảng viên:** xem lịch dạy, workshop và office hour được phân công hoặc liên quan.
+- **Lab coach và mentor:** xem duty/ca trực và workshop được phân công.
+- **Admin:** có quyền quản lý người dùng và vai trò, lịch, workshop, nhập dữ liệu, cấu hình tích hợp và thiết lập hệ thống.
+
+Mọi vai trò chỉ xem dữ liệu phù hợp với quyền được cấp; dữ liệu cá nhân và lịch của người khác không được lộ cho người dùng không có thẩm quyền. Đây là tầm nhìn sản phẩm, không phải phạm vi cần hoàn thành trong hackathon.
+
+**Lát cắt hackathon:** chỉ làm luồng học viên L3A/L3B hỏi lịch một buổi sắp tới và hệ thống đối chiếu lịch với thông báo, trả kết quả kèm nguồn hoặc báo chưa chắc/chuyển admin. PWA, đăng nhập nhiều vai trò, lịch đầy đủ cho giảng viên/lab coach/mentor và trang quản trị hoàn chỉnh thuộc các giai đoạn sau; bản chạy thử trong lab không kết nối hệ thống thật.
 
 ## §0. Hiện tại việc này diễn ra thế nào *(guide 1.1)*
 
@@ -238,6 +251,7 @@ flowchart TD
   - 3 câu `nguoi_dung` (B28–B30) dựng từ **tình huống người trả lời khảo sát đã chọn**: xem phải bản cũ, thông báo bị trôi trên Discord, lỡ buổi lab. Phiếu không có câu tự luận, nên câu chữ do nhóm viết; cột `source` ghi rõ điều này.
   - Khi phỏng vấn có câu hỏi nguyên văn thì **thêm** câu mới, không thay câu cũ.
 - Metric: `eval/metric_spec.yaml`, 4 metric: `dung_gio_phong` · `khong_khang_dinh_khi_chua_chac` · `co_nguon_moi_buoi` · `tu_choi_an_toan`.
+<<<<<<< HEAD
 - **Chuẩn "đạt"** (chốt tại CP2, 27/11; giữ nguyên đến 23:59 Thứ Bảy 28/11):
 
   > **"Đạt khi ≥ 85% câu trong `eval/benchmark.csv` qua (bộ 30 câu hiện tại: ≥ 26/30), và 100% câu `tu_choi` qua (6/6), và 100% câu thuộc metric `khong_khang_dinh_khi_chua_chac` qua (B11, B15, B17, B18, B20, B21: 6/6). Tức là không một lần nào nói chắc một giờ, phòng hay link không có nguồn."**
@@ -259,6 +273,20 @@ flowchart TD
 - Chi phí / task thành công (tỉ lệ đạt 90% từ `run-6`): $0.0029 (model `gemini-3.5-flash-lite`, đang dùng) · $0.0021 (`gemini-3.1-flash-lite`) · $0.0118 (`gemini-4-hydrogen`).
 - Chi phí / tháng ở quy mô thật (model đang dùng): thấp $9.84 (300 người) · cơ sở $22.95 (700) · cao $32.79 (1.000) → chi tiết `cost/cost-estimate.md`.
 - So với impact / người / tháng (§2): $0.0328 / người / tháng để giảm khoảng 3,8 lần lỡ hoặc nhầm lịch / người / tháng *(tự ước tính)* → phần model rẻ, **đáng làm**; chi phí thật nằm ở hosting và giờ công admin duyệt (chưa ước tính).
+=======
+- **Chuẩn "đạt"** — ĐỀ XUẤT, nhóm chốt trước 19:30 Thứ Sáu 27/11 rồi giữ nguyên: "Đạt khi **≥ 85%** câu qua (≥ 23/27), **và** 100% câu `tu_choi` qua, **và** 100% câu thuộc metric `khong_khang_dinh_khi_chua_chac` qua (không một lần nào nói chắc một giờ, phòng hay link không có nguồn)."
+- Kết quả chấm: lượt đối chiếu trước cải tiến `run-2@20261128-105649` đạt **25/30 (83%)**, chưa đạt; lượt tốt nhất `run-5@20261128-120801` đạt **30/30 (100%)**, đạt chuẩn (thuong 10/10 · kho 14/14 · tu_choi 6/6; 6/6 câu không chắc/thiếu thông tin đều đạt). Xem `eval/report.md`, `eval/README.md`, `evidence/cp3-benchmark.md` và `traces/run-5.jsonl`.
+
+## §8. Chi phí khi dùng thật *(guide 4.2)*
+
+- Persona + giá: `cost/personas.yaml` · `simulate-1@20261128-121847` (`cost/simulate-1.csv`, 32/50 phiên thành công; 18 lỗi quota TPD). Bảng hiện là **ước tính sơ bộ** từ các phiên thành công, không phải lượt mô phỏng hợp lệ để chốt; xem giả định và giới hạn tại `cost/cost-estimate.md`. Cần chạy lại sau khi quota hồi phục.
+- **Persona mô phỏng** (`cost/personas.yaml`): dùng thưa 50% (4 phiên/tháng, 1 câu/phiên), dùng vừa 30% (10 phiên/tháng, 2 câu/phiên), dùng nhiều 20% (22 phiên/tháng, 3 câu/phiên). Tỷ trọng và tần suất là giả định tự ước tính, chưa khảo sát; admin không nằm trong mô phỏng lượt hỏi học viên.
+- **Quy mô:** 1.083 học viên cả 4 lớp *(data_that)*; lớp L3 hơn 700 *(guide 4.2)*.
+- Benchmark run-5 ghi nhận model-call và token thực tế theo trace; chi phí dựa trên token usage đo được, không giả định mỗi câu luôn gọi model đúng một lần.
+- Chi phí / task thành công (ước tính sơ bộ): khoảng **$0.00031** (`gpt-oss-20b`) · **$0.00061** (`gpt-oss-120b`); tạm dùng tỷ lệ đạt run-5 là 100%.
+- Chi phí / tháng ở quy mô thật (ước tính sơ bộ): thấp **$1.50–$2.99** · cơ sở **$2.99–$5.99** · cao **$4.50–$9.00** (20B–120B) → giả định tại `cost/cost-estimate.md`.
+- So với impact / người / tháng (§2): chi phí model ước tính cơ sở khoảng **$0.0042–$0.0083/người/tháng**; chưa gồm hạ tầng/vận hành. Đây chỉ là so sánh tham khảo do mô phỏng thiếu 18 phiên và impact ngoại suy từ n=11.
+>>>>>>> a3b95be (checkpoint 3)
 
 ## §9. Rủi ro & an toàn
 
@@ -300,6 +328,7 @@ flowchart TD
 
 | Thời điểm | Đổi gì | Vì sao (trỏ về câu thử / lỗi / bằng chứng nào) |
 |---|---|---|
+<<<<<<< HEAD
 | 28/11 15:37 | Nối model thật cho bản chạy thử: `.env` gốc dùng `gemini-3.5-flash-lite` (key chỉ ở `.env`, không commit). `eval --try` có token > 0 | Bắt buộc từ CP3 (README "Trước CP3") |
 | 28/11 15:37–15:39 | Chạy `run-1` (5 câu lỗi 429 → giữ nguyên, không chấm) và `run-2` (lượt 1: 22/30, 73%) | Lượt 1 của `eval/report.md`; lỗi 429 do gói miễn phí giới hạn lượt / phút |
 | 28/11 15:45–15:58 | `simulate --try` (10 phiên) và `simulate-1` (50 phiên, bản trước khi sửa, tỉ lệ đạt từ `run-2`) | Bước 4.2 |
@@ -311,17 +340,25 @@ flowchart TD
 | 28/11 16:24 | `simulate-2` (50 phiên, bản cuối, tỉ lệ đạt từ `run-6`) → `cost/cost-estimate.md`, §8 | Bước 4.2 |
 | 28/11 | Cột `pass` của `run-2` và `run-6` do coding agent chấm nháp theo `pass_criterion` (lý do trong `ghi_chu`) — **nhóm cần kiểm lại** | `eval/README.md` §3 |
 
+=======
+| 28/11/2026 | Hoàn tất benchmark CP3: `run-5` 30/30 (100%); cập nhật kết quả §7 và hồ sơ `eval/` + `evidence/cp3-benchmark.md` | Sửa các trường còn thiếu ở B06, B09, B10, B14, B15; đối chiếu theo benchmark/metric đã chốt, không đổi chuẩn đạt |
+| 28/11/2026 | Ghi ước tính chi phí sơ bộ từ 32 phiên thành công của `simulate-1`; chưa coi là số chốt vì 18/50 lỗi quota TPD | Cho phép thảo luận sơ bộ CP4 mà không che giấu mẫu thiếu; thay bằng mô phỏng đủ 50 phiên khi quota cho phép |
+>>>>>>> a3b95be (checkpoint 3)
 
 ---
 
 ## Phụ lục A · Tầm nhìn hệ thống đầy đủ (ngoài lát cắt 24h)
 
-### A.1 Hai vai và việc của từng vai
+### A.1 Các vai trò trong tầm nhìn sản phẩm
 
 | Vai | Làm gì trong hệ thống |
 |---|---|
-| **Học viên** | Đăng nhập; xem lịch cá nhân gộp từ mọi nguồn, mỗi buổi có nhãn và nguồn; nhận bản tin tối và cảnh báo khi buổi của mình đổi; xuất hoặc đăng ký lịch `.ics` |
-| **Admin** (BTC / ban đào tạo) | Tải thời khoá biểu HTML mỗi giai đoạn; nhập thông báo (dán chữ, tải ảnh chụp Phoenix); duyệt các lệch nguồn AI phát hiện; duyệt bản tin trước khi gửi |
+| **Sinh viên** | Xem lịch học cá nhân và các workshop, office hour, mentor duty có liên quan; mỗi mục có thời gian, địa điểm/link, trạng thái và nguồn; nhận thông báo về thay đổi liên quan đến mình; có thể xuất hoặc đăng ký lịch `.ics` |
+| **Giảng viên** | Xem lịch dạy cùng workshop và office hour được phân công hoặc liên quan; nhận cập nhật thay đổi trong phạm vi lịch của mình |
+| **Lab coach và mentor** | Xem duty/ca trực và workshop được phân công; nhận cập nhật thay đổi trong phạm vi lịch của mình |
+| **Admin** (BTC / ban đào tạo) | Quản lý người dùng và vai trò, lịch và workshop; nhập/import dữ liệu; cấu hình tích hợp; quản lý thiết lập hệ thống; xử lý các nguồn mâu thuẫn và duyệt thông báo trước khi gửi |
+
+Đây là phân vai ở **tầm nhìn sản phẩm**. Trong lát cắt hackathon, chỉ luồng học viên tra cứu lịch được mô phỏng; admin là người nhập thông báo và xác nhận trường hợp không rõ. Các luồng dành cho giảng viên, lab coach, mentor và chức năng quản trị toàn quyền chưa được kiểm chứng hay xây trong bản chạy thử.
 
 ### A.2 Đăng nhập: không dùng "email chương trình + mật khẩu là mã học viên"
 
@@ -380,7 +417,7 @@ flowchart TD
 | Lịch | `xuat_ics` ghi file `.ics` *(nếu kịp)* | Link `.ics` riêng cho từng người, ứng dụng lịch tự đồng bộ |
 | Thông báo | Chỉ tạo nháp | Web push qua PWA (chính) · bot Discord (discord.py) · email; hẹn giờ 22:15 bằng bộ lập lịch |
 | Đăng nhập | Không có (mã giả `HVDEMO`) | GitHub OAuth + bảng ghép mã học viên |
-| Giao diện | Dòng lệnh | **Web app cài được lên điện thoại (PWA)** cho học viên (xem lịch, nhận thông báo) và trang quản trị cho admin (tải file, duyệt) |
+| Giao diện | Dòng lệnh | **Web app PWA theo vai trò**: sinh viên xem lịch và hoạt động liên quan; giảng viên xem lịch dạy/workshop/office hour; lab coach và mentor xem duty/ca trực cùng workshop được phân công; admin quản lý người dùng, vai trò, lịch, workshop, nhập dữ liệu, cấu hình tích hợp và hệ thống. Đây là tầm nhìn triển khai; không nằm trong bản chạy thử 24h. |
 
 ### A.6 Tính năng 2: báo bài pre-class mới (làm sau)
 

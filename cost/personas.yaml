@@ -1,25 +1,22 @@
-# Mô phỏng chi phí khi dùng thật — điền ở guide bước 4.2.
-# Ôn lại: ngày 13, ngày 1, ngày 14 · lab ngày 13, lab ngày 14.
-# Mọi số phải có nguồn (data / phỏng vấn / khảo sát / quy mô khoá có nguồn) hoặc ghi rõ "(tự ước tính)".
-# Chạy: python run.py simulate --try   (10 phiên, kiểm khung — làm trước CP3)
-#       python run.py simulate         (đủ số phiên dưới đây — bản nộp CP4)
-# Thay mọi dòng "(ví dụ)" bằng số và nguồn của nhóm; simulate nhắc nếu còn sót.
+# Mô phỏng chi phí khi đưa trợ lý lịch vào sử dụng.
+# Lượt benchmark đo token trên Groq openai/gpt-oss-120b; giá bên dưới là giá API công bố,
+# không phải khoản đã trả trong lượt dùng hạn mức miễn phí.
 
-sessions: 50        # số phiên mô phỏng — bản nộp ≥50
-seed: 42            # giữ cố định để chạy lại ra cùng chuỗi phiên
+sessions: 50 # số phiên mô phỏng — bản nộp ≥50
+seed: 42 # giữ cố định để chạy lại ra cùng chuỗi phiên
 
-users:              # số người dùng thật nếu đưa vào dùng — 3 kịch bản, ở quy mô thật của sản phẩm
-                    # track A: khoá học · track B–F: người dùng của sản phẩm / nhóm nhắm tới, nguồn công khai có link
+users: # số người dùng thật nếu đưa vào dùng — 3 kịch bản, ở quy mô thật của sản phẩm
+  # track A: khoá học · track B–F: người dùng của sản phẩm / nhóm nhắm tới, nguồn công khai có link
   low: 300
   base: 700
   high: 1000
   source: "Cơ sở: lớp L3 hơn 700 học viên (guide 4.2 của BTC); thấp 300, cao 1.000: (tự ước tính). Cả 4 lớp: 1.083 học viên (data/DATA_CARD.md)"
 
-personas:           # ≥3 kiểu người dùng; share cộng lại = 1
+personas:
   - name: dung_it
-    share: 0.5              # tỉ lệ người dùng kiểu này
-    uses_per_month: 4       # số phiên / người / tháng
-    turns_per_session: 1    # số lượt hỏi trong một phiên
+    share: 0.5 # tỉ lệ người dùng kiểu này
+    uses_per_month: 4 # số phiên / người / tháng
+    turns_per_session: 1 # số lượt hỏi trong một phiên
     source: "(tự ước tính) — vẫn là số mẫu của khung, nhóm chưa có phỏng vấn / khảo sát về tần suất hỏi"
   - name: dung_vua
     share: 0.3
@@ -37,8 +34,8 @@ personas:           # ≥3 kiểu người dùng; share cộng lại = 1
 # hoặc
 #     inputs: ["câu hỏi kiểu 1", "câu hỏi kiểu 2"]
 
-prices:             # USD / 1 triệu token — chép từ further-reading/model-prices.md của repo đề. ≥2 mức model
-  - model: gemini-3.5-flash-lite      # model dùng để đo token (codebase/.env)
+prices: # USD / 1 triệu token — chép từ further-reading/model-prices.md của repo đề. ≥2 mức model
+  - model: gemini-3.5-flash-lite # model dùng để đo token (codebase/.env)
     input: 0.30
     output: 2.50
     source: "further-reading/model-prices.md (BTC tra https://ai.google.dev/gemini-api/docs/pricing · 25/11/2026)"
@@ -51,6 +48,6 @@ prices:             # USD / 1 triệu token — chép từ further-reading/model
     output: 7.50
     source: "further-reading/model-prices.md (BTC tra https://ai.google.dev/gemini-api/docs/pricing · 25/11/2026)"
 
-usd_to_vnd:         # tuỳ chọn: điền thì bản tóm tắt in thêm tiền Việt
+usd_to_vnd:
   rate:
   source:

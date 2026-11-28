@@ -1,7 +1,4 @@
-# Hồ sơ đánh giá — một trang
-
-> Điền ở guide bước 2.4 (mục 1–4, trước CP2) và 4.1 (mục 5–6, trước CP4). Ôn lại: ngày 9, ngày 14 · lab ngày 9. Chấm ở rubric R4, R5.
-> Người ngoài nhóm đọc trang này phải hiểu được: nhóm đo cái gì, bằng gì, ra số nào. Trang slide "Đánh giá thế nào" lấy từ đây.
+# Hồ sơ đánh giá — CP3
 
 ## 1. Dataset → xử lý
 
@@ -34,7 +31,7 @@
 
 ## 4. Lệnh
 
-`python run.py eval` → `eval/run-N.csv` + `traces/run-N.jsonl` · điền cột `pass` · `python run.py score eval/run-N.csv`
+`python run.py eval --wait 10` → CSV và trace · điền `pass` · `python run.py score eval/run-5.csv`.
 
 ## 5. Đã chạy gì
 
@@ -48,7 +45,7 @@
 | lỗi kỹ thuật | `run-5@20261128-161359` | gemini-3.5-flash-lite | như run-3 · `--wait 8` | 2 câu lỗi 503 | — | không chấm, chạy lại |
 | **2** | `run-6@20261128-161846` | gemini-3.5-flash-lite | như run-3 + `ai.py` tự thử lại khi 429 / 500 / 503 | 27/30 | 90% | chưa (tu_choi 5/6, nhóm không khẳng định 5/6) |
 
-Lượt chạy lại vì lỗi kỹ thuật, lượt sau CP4: ghi thêm dòng, không sửa dòng cũ.
+Run-1 có 3 lỗi TPM. Run-3 bị socket sandbox chặn, khung ghi `run-mock` nên không tính. Run-4 chạy đủ nhưng được thay bằng run-5 sau khi phát hiện câu trả lời còn mâu thuẫn. Các file gốc được giữ nguyên.
 
 ## 6. Lỗi chính
 

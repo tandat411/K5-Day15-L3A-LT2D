@@ -124,7 +124,15 @@ def call_ollama(system, user):
 - Không cần key.
 - **Rất chậm trên laptop:** ví dụ `gemma4:12b` mất 43–165 giây mỗi câu trên máy Mac. Chỉ hợp để thử luồng, không đủ nhanh để chạy hết bộ câu thử và 50 phiên mô phỏng.
 
-### 2.4 Nhà cung cấp khác (Gemini…)
+### 2.4 OpenRouter
+
+Trong `.env`, đặt `MODEL_PROVIDER=openrouter`, `MODEL_NAME` thành model ID đầy đủ (ví dụ `google/gemma-4-31b-it:free`) và `API_KEY` thành OpenRouter API key. `codebase/ai.py` gửi request tới `https://openrouter.ai/api/v1/chat/completions`, dùng Bearer auth và đọc `usage.prompt_tokens` / `usage.completion_tokens` để ghi token thật. Model free có giới hạn lượt gọi; khi chạy bộ câu thử, có thể dùng `python run.py eval --wait 4` để giảm tốc độ gọi.
+
+### 2.5 Groq
+
+Trong `.env`, đặt `MODEL_PROVIDER=groq`, `MODEL_NAME=openai/gpt-oss-120b` và `GROQ_API_KEY` thành API key lấy từ Groq Console. Không dùng OpenRouter key cho Groq. `codebase/ai.py` gọi `https://api.groq.com/openai/v1/chat/completions` qua API tương thích OpenAI và lấy token từ `usage`. Giới hạn miễn phí tùy model và tài khoản; xem trang Limits trong Groq Console trước khi chạy toàn bộ benchmark và mô phỏng.
+
+### 2.6 Nhà cung cấp khác (Gemini…)
 
 1. Mở trang quickstart chính thức của hãng, chép ví dụ Python **ngắn nhất** gọi được 1 câu, dán vào hàm dưới.
 2. Bật `SHOW_RAW = True`, hỏi thử 1 câu, rồi xem câu trả lời và số token nằm ở trường nào trong phản hồi.

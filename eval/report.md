@@ -1,4 +1,4 @@
-# Báo cáo đánh giá — lượt 1 → một cải tiến → lượt 2
+# Báo cáo đánh giá — lượt đầu đủ bộ → cải tiến → lượt tốt nhất
 
 > Điền ở guide bước 4.1. Lượt 1 trước **CP3 10:00 Thứ Bảy 28/11**, lượt 2 trước **CP4 14:30 Thứ Bảy 28/11**, cùng bộ câu thử, cùng cách chấm. Chấm ở rubric R5.
 > Số lấy từ `python run.py score eval/run-1.csv` (và `run-2.csv`) sau khi điền cột `pass`. **Kết quả thấp ghi thật vẫn đủ điểm.**
@@ -20,6 +20,13 @@ Kết quả từng câu: `eval/run-2.csv`, `eval/run-6.csv`. Trace: `traces/run-
 ## 2. Lỗi lượt 1 — gom thành nhóm có tên
 
 | Nhóm lỗi | Số câu | Câu |
+|---|---:|---|
+| Thiếu trường trong câu trả lời | 4 | B06 thiếu ngày không có buổi; B09 thiếu link form; B10 thiếu giờ; B15 thiếu trạng thái chưa có link |
+| Thiếu lịch sử thay đổi phòng | 1 | B14 nêu D303 nhưng không nói phòng cũ D302 |
+
+**Ví dụ cụ thể:**
+
+| Câu | Output trước cải tiến | Vì sao trượt |
 |---|---|---|
 | **Áp nhầm thông báo đổi phòng** — áp thông báo của phòng khác cùng lớp, hoặc bỏ sót bản đính chính | 3 | B01, B23, B29 |
 | **Đúng hướng nhưng thiếu chi tiết bắt buộc** — thiếu phòng, giờ, hoặc câu "chưa có link" | 3 | B06, B11, B15 |
