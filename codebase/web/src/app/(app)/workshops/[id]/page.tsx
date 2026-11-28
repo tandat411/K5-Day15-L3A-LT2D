@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarClock, ExternalLink, MapPin, Pencil, Users } from "lucide-react";
+import { CalendarClock, ExternalLink, MapPin, Pencil, Users } from "lucide-react";
 import { z } from "zod";
 import { CoverImage } from "@/components/cover-image";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,7 @@ import { decideRegistration, seatsLeft } from "@/lib/registration";
 import { requireUser } from "@/lib/session";
 import { getWorkshop, listRegistrations } from "@/lib/workshops";
 import { DeleteWorkshopButton, RegisterButtons } from "../workshop-buttons";
+import { CrumbLabel } from "@/components/breadcrumbs";
 
 export const metadata: Metadata = { title: "Workshop" };
 
@@ -39,9 +40,7 @@ export default async function WorkshopDetailPage({ params }: PageProps<"/worksho
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <Link href="/workshops" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-        <ArrowLeft /> Về danh sách
-      </Link>
+      <CrumbLabel segment={id} label={w.title} />
       <article className="bg-card overflow-hidden rounded-xl border">
         <CoverImage fileId={w.coverFileId} alt={w.title} />
         <div className="space-y-3 p-4 text-sm">

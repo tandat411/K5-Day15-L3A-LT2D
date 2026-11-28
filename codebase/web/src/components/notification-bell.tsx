@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Popover } from "@base-ui/react/popover";
-import { Bell, BellRing, CalendarClock, CalendarDays, Settings } from "lucide-react";
+import { Bell, BellRing, CalendarClock, CalendarDays, ListTodo, MessageCircleQuestion, Settings } from "lucide-react";
 import type { NotificationFeed } from "@/app/api/notifications/route";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -27,7 +27,12 @@ function markSeen(keys: string[]) {
   localStorage.setItem(SEEN_KEY, JSON.stringify([...new Set([...keys, ...prev])].slice(0, 200)));
   window.dispatchEvent(new Event(SEEN_EVENT));
 }
-const keysOf = (f: NotificationFeed) => [...f.upcoming.map((u) => `u:${u.id}`), ...f.reminders.map((r) => `r:${r.id}`)];
+const keysOf = (f: NotificationFeed) => [
+  ...f.todo.map((t) => t.key),
+  ...f.answers.map((a) => `a:${a.id}`),
+  ...f.upcoming.map((u) => `u:${u.id}`),
+  ...f.reminders.map((r) => `r:${r.id}`),
+];
 
 const VN = "Asia/Ho_Chi_Minh";
 const timeFmt = new Intl.DateTimeFormat("vi-VN", { timeZone: VN, hour: "2-digit", minute: "2-digit", hour12: false });
@@ -155,6 +160,42 @@ export function NotificationBell() {
 
               {feed && (
                 <>
+                  {feed.todo.length > 0 && (
+                    <Section icon={ListTodo} title="Cần làm">
+                      {feed.todo.map((t) => (
+                        <Item key={t.key} href={t.href} onClick={close} unread={isNew(t.key)}>
+                          <ListTodo
+                            className={cn("mt-0.5 size-4 shrink-0", t.urgent ? "text-destructive" : "text-primary")}
+                            aria-hidden
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium">{t.title}</span>
+                            <span className="text-muted-foreground block truncate text-xs">{t.detail}</span>
+                          </span>
+                        </Item>
+                      ))}
+                    </Section>
+                  )}
+                  {feed.answers.length > 0 && (
+                    <Section icon={MessageCircleQuestion} title="Admin đã xác nhận">
+                      {feed.answers.map((a) => (
+                        <Item
+                          key={a.id}
+                          href={a.eventId ? `/calendar/events/${a.eventId}` : "/hoi"}
+                          onClick={close}
+                          unread={isNew(`a:${a.id}`)}
+                        >
+                          <MessageCircleQuestion className="text-primary mt-0.5 size-4 shrink-0" aria-hidden />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium">{a.title ?? "Câu hỏi về lịch"}</span>
+                            <span className="text-muted-foreground line-clamp-2 text-xs">
+                              {a.resolution} · {relative(a.resolvedAt, now)}
+                            </span>
+                          </span>
+                        </Item>
+                      ))}
+                    </Section>
+                  )}
                   <Section icon={CalendarClock} title="Sắp diễn ra · 24 giờ tới">
                     {feed.upcoming.length === 0 ? (
                       <Empty text="Không có lịch nào trong 24 giờ tới." />

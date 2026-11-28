@@ -29,6 +29,76 @@
       "when": 1795808576625,
       "tag": "0003_csv_template_user_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795836111882,
+      "tag": "0004_assistant",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795838782272,
+      "tag": "0005_tasks_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795841073366,
+      "tag": "0006_ai_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795842523335,
+      "tag": "0007_cohorts",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795844238710,
+      "tag": "0008_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795844240454,
+      "tag": "0009_preclass_event_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795844342961,
+      "tag": "0010_system_ai_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795845784061,
+      "tag": "0011_lesson_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795845785786,
+      "tag": "0012_lesson_schedule_copy",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795845792727,
+      "tag": "0013_lesson_drop_due",
+      "breakpoints": true
     }
   ]
 }

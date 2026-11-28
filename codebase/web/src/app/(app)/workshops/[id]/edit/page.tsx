@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { toVnLocalInput } from "@/lib/datetime";
-import { assignableUsers, filterOptions } from "@/lib/events";
+import { cohortOptions, staffDirectory } from "@/lib/cohorts";
+import { filterOptions } from "@/lib/events";
 import { requirePagePermission } from "@/lib/session";
 import { getWorkshop } from "@/lib/workshops";
 import { WorkshopForm } from "../../workshop-form";
+import { CrumbLabel } from "@/components/breadcrumbs";
 
 export const metadata: Metadata = { title: "Sửa workshop" };
 
@@ -13,13 +15,19 @@ export default async function EditWorkshopPage({ params }: PageProps<"/workshops
   const user = await requirePagePermission("workshop:manage");
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success) notFound();
-  const [w, options, people] = await Promise.all([getWorkshop(user, id), filterOptions(), assignableUsers()]);
+  const [w, options, people, audience] = await Promise.all([
+    getWorkshop(user, id),
+    filterOptions(),
+    staffDirectory(),
+    cohortOptions(),
+  ]);
   if (!w) notFound();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="mx-auto max-w-4xl space-y-4">
+      <CrumbLabel segment={id} label={w.title} />
       <h1 className="text-primary text-2xl font-semibold">Sửa workshop</h1>
-      <div className="bg-card rounded-xl border p-4">
+      <div>
         <WorkshopForm
           defaults={{
             id: w.id,
@@ -32,6 +40,8 @@ export default async function EditWorkshopPage({ params }: PageProps<"/workshops
             onlineUrl: w.onlineUrl ?? "",
             visibility: w.visibility ?? "public",
             assigneeIds: w.owners.map((o) => o.userId),
+            cohorts: w.cohorts,
+            levels: w.levels,
             capacity: w.capacity?.toString() ?? "",
             registrationOpen: w.registrationOpen,
             registrationDeadline: w.registrationDeadline ? toVnLocalInput(w.registrationDeadline) : "",
@@ -39,6 +49,8 @@ export default async function EditWorkshopPage({ params }: PageProps<"/workshops
           }}
           locations={options.locations}
           people={people}
+          cohortOptions={audience.cohorts}
+          levelOptions={audience.levels}
         />
       </div>
     </div>

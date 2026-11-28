@@ -2,6 +2,7 @@
 // Create / update / delete events. Path for every mutation:
 // session + permission → Zod → existence checks → conflict check → DB (transaction) → audit → revalidate → redirect.
 import { revalidatePath } from "next/cache";
+import { isPerCohortType } from "@/lib/cohort-rules";
 import { redirect } from "next/navigation";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -9,6 +10,7 @@ import { db, schema } from "@/db";
 import { writeAudit } from "@/lib/audit";
 import { formatVnRange } from "@/lib/datetime";
 import { ASSIGNEE_ROLE_BY_TYPE, eventInput, formDataToEventObject } from "@/lib/event-schemas";
+import { notifyAssigned, syncAssignees } from "@/lib/assignments";
 import { findConflicts } from "@/lib/events";
 import { ForbiddenError, requirePermission, type CurrentUser } from "@/lib/session";
 
@@ -68,6 +70,7 @@ export async function saveEvent(_prev: SaveEventResult | null, formData: FormDat
       return { ok: false, message: "Khoá học không tồn tại", fieldErrors: { courseId: "Khoá học không tồn tại" } };
   }
   const assigneeIds = [...new Set(input.assigneeIds)];
+  let previous: { startsAt: Date; endsAt: Date } | null = null;
   if (assigneeIds.length) {
     const found = await db
       .select({ id: schema.users.id })
@@ -77,11 +80,17 @@ export async function saveEvent(_prev: SaveEventResult | null, formData: FormDat
   }
   if (id) {
     const [existing] = await db
-      .select({ id: schema.events.id, source: schema.events.source })
+      .select({
+        id: schema.events.id,
+        source: schema.events.source,
+        startsAt: schema.events.startsAt,
+        endsAt: schema.events.endsAt,
+      })
       .from(schema.events)
       .where(and(eq(schema.events.id, id.data), isNull(schema.events.deletedAt)));
     if (!existing) return { ok: false, message: "Sự kiện không còn tồn tại" };
     if (SYNCED_SOURCES.includes(existing.source)) return { ok: false, message: SYNCED_MESSAGE };
+    previous = existing;
   }
 
   const conflicts = await findConflicts({
@@ -113,15 +122,22 @@ export async function saveEvent(_prev: SaveEventResult | null, formData: FormDat
     locationId: input.locationId ?? null,
     onlineUrl: input.onlineUrl ?? null,
     visibility: input.visibility,
+    signupSlots: input.signupSlots,
+    // Class / teaching go by lớp; the per-khoá types keep their khoá / level audience.
+    cohorts: isPerCohortType(input.typeKey) ? input.cohorts : [],
+    levels: isPerCohortType(input.typeKey) ? input.levels : [],
   };
   const role = ASSIGNEE_ROLE_BY_TYPE[input.typeKey];
+  const timeChanged =
+    !!previous &&
+    (previous.startsAt.getTime() !== input.startsAt.getTime() || previous.endsAt.getTime() !== input.endsAt.getTime());
+  let changes = { added: [] as string[], reconfirm: [] as string[] };
 
   const eventId = await db.transaction(async (tx) => {
     let eid: string;
     if (id) {
       eid = id.data;
       await tx.update(schema.events).set(values).where(eq(schema.events.id, eid));
-      await tx.delete(schema.eventAssignees).where(eq(schema.eventAssignees.eventId, eid));
     } else {
       const [row] = await tx
         .insert(schema.events)
@@ -129,13 +145,11 @@ export async function saveEvent(_prev: SaveEventResult | null, formData: FormDat
         .returning({ id: schema.events.id });
       eid = row.id;
     }
-    if (assigneeIds.length) {
-      await tx
-        .insert(schema.eventAssignees)
-        .values(assigneeIds.map((userId) => ({ eventId: eid, userId, roleInEvent: role })));
-    }
+    // Keeps existing confirmations; new people start "pending"; a time change asks for re-confirmation.
+    changes = await syncAssignees(tx, eid, assigneeIds, role, { timeChanged });
     return eid;
   });
+  await notifyAssigned(eventId, changes.added, changes.reconfirm);
 
   await writeAudit({
     actorUserId: user.id,

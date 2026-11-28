@@ -1,82 +1,139 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Download, GraduationCap, Presentation, ScanText, ShieldCheck, Upload, UserCog, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Download } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   CSV_TEMPLATES,
-  FIELD_LABEL,
   IMPORT_STATUS_LABEL as STATUS_LABEL,
   isUserTemplate,
+  TEMPLATE_HEADER,
+  TEMPLATE_INFO,
   TEMPLATE_SPEC,
+  type CsvTemplate,
 } from "@/lib/csv-import";
 import { recentImports } from "@/lib/csv-import-run";
+import { modelConfigured } from "@/lib/ai";
+import { getAiSettings } from "@/lib/ai-config";
+import { modelFor } from "@/lib/ai-settings";
+import { IMAGE_TEMPLATES } from "@/lib/image-import";
 import { formatVnDateTime } from "@/lib/datetime";
 import { can } from "@/lib/permissions";
 import { requirePagePermission } from "@/lib/session";
-import { UploadForm } from "./import-forms";
+import { cn } from "@/lib/utils";
+import { ImageForm, UploadForm } from "./import-forms";
 
 export const metadata: Metadata = { title: "Nhập dữ liệu" };
+
+// Cards grouped by WHO the data is for, so the admin finds the right file in one glance.
+const GROUPS: { title: string; icon: typeof Users; templates: CsvTemplate[] }[] = [
+  { title: "Lịch cho học viên", icon: GraduationCap, templates: ["class_schedule"] },
+  { title: "Lịch cho giảng viên / coach", icon: UserCog, templates: ["teaching_schedule"] },
+  { title: "Ca cho mentor / lab coach", icon: ShieldCheck, templates: ["mentor_duty", "office_hour"] },
+  { title: "Sự kiện chung", icon: Presentation, templates: ["workshop"] },
+  { title: "Tài khoản", icon: Users, templates: ["user_accounts"] },
+];
 
 export default async function ImportPage({ searchParams }: PageProps<"/admin/import">) {
   const user = await requirePagePermission("csv:import");
   // Account import needs role:assign on top of csv:import.
   const templates = CSV_TEMPLATES.filter((k) => !isUserTemplate(k) || can(user.roles, "role:assign"));
   const wanted = (await searchParams).template;
-  const defaultTemplate = templates.find((k) => k === wanted) ?? "class_schedule";
-  const imports = (await recentImports()).filter((i) => templates.includes(i.template));
+  const preset = templates.find((k) => k === wanted);
+  const [all, ai] = await Promise.all([recentImports(), getAiSettings()]);
+  const imports = all.filter((i) => templates.includes(i.template));
+  const imageReady = ai.imageEnabled && modelConfigured(modelFor("image", ai));
+  const templateUrl = (t: CsvTemplate) =>
+    isUserTemplate(t) ? "/api/admin/users/template" : `/api/admin/import/template?t=${t}`;
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-primary text-2xl font-semibold">Nhập dữ liệu từ CSV / Excel</h1>
+        <h1 className="text-primary text-2xl font-semibold">Nhập dữ liệu từ Excel / CSV</h1>
         <p className="text-muted-foreground text-sm">
-          Lịch học, lịch dạy, mentor duty, workshop, office hour và tài khoản người dùng — cùng một quy trình: ① Tải
-          file → ② Ghép cột → ③ Xem trước & kiểm lỗi → ④ Nhập phần hợp lệ. Nhập lại cùng file không tạo trùng.
+          Chọn đúng loại bên dưới, tải file mẫu, điền rồi nhập. Hoặc thả file vào ô tải lên — hệ thống tự nhận diện loại
+          theo tên cột. Quy trình: ① Tải file → ② Ghép cột → ③ Xem trước & kiểm lỗi → ④ Nhập phần hợp lệ. Nhập lại cùng
+          file không tạo trùng.
         </p>
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">① Tải file</CardTitle>
-          <CardDescription>
-            Nhận thẳng file Excel (.xlsx, sheet đầu tiên) hoặc CSV UTF-8. Dòng đầu là tên cột.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <UploadForm
-            templates={templates.map((k) => ({ key: k, label: TEMPLATE_SPEC[k].label }))}
-            defaultTemplate={defaultTemplate}
-          />
-          {templates.includes("user_accounts") && (
-            <div className="bg-muted/60 flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs">
-              <span className="text-muted-foreground">
-                Tài khoản: mật khẩu mặc định là MSSV (dễ đoán — nên nhắc đổi). Không cấp Admin qua file.
-              </span>
-              <a href="/api/admin/users/template" className={buttonVariants({ variant: "outline", size: "sm" })}>
-                <Download /> File mẫu tài khoản (.xlsx)
-              </a>
-            </div>
-          )}
-        </CardContent>
-      </Card>
 
-      <details className="bg-card rounded-xl border p-4 text-sm">
-        <summary className="cursor-pointer font-medium">Cột của từng mẫu</summary>
-        <ul className="mt-2 space-y-2">
-          {templates.map((k) => (
-            <li key={k}>
-              <b>{TEMPLATE_SPEC[k].label}</b> — bắt buộc:{" "}
-              {TEMPLATE_SPEC[k].required.map((f) => FIELD_LABEL[f]).join(", ")}
-              <span className="text-muted-foreground">
-                {" "}
-                · tuỳ chọn: {TEMPLATE_SPEC[k].optional.map((f) => FIELD_LABEL[f]).join(", ")}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </details>
+      <section id="upload" className="bg-card scroll-mt-20 space-y-3 rounded-xl border p-5">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <Upload className="text-primary size-4" aria-hidden /> Tải file lên
+        </h2>
+        <UploadForm
+          templates={templates.map((k) => ({ key: k, label: TEMPLATE_SPEC[k].label }))}
+          defaultTemplate={preset ?? "auto"}
+        />
+        {preset && (
+          <p className="text-muted-foreground text-xs">
+            Đã chọn sẵn: <b>{TEMPLATE_SPEC[preset].label}</b> — {TEMPLATE_INFO[preset].hint}
+          </p>
+        )}
+      </section>
+
+      <section className="bg-card space-y-3 rounded-xl border p-5">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <ScanText className="text-primary size-4" aria-hidden /> Có ảnh lịch mà không có file? Đọc ảnh bằng AI
+        </h2>
+        <p className="text-muted-foreground text-sm">
+          Ảnh chụp thời khoá biểu, poster workshop, ảnh chụp màn hình… AI chép các dòng lịch thành bản nháp; bạn kiểm
+          từng dòng ở bước Xem trước rồi mới nhập. AI không tự thêm gì vào lịch.
+        </p>
+        {imageReady ? (
+          <ImageForm templates={IMAGE_TEMPLATES.map((k) => ({ key: k, label: TEMPLATE_SPEC[k].label }))} />
+        ) : (
+          <p className="bg-muted rounded-lg px-3 py-2 text-sm">
+            {ai.imageEnabled
+              ? "Chưa có API key — dán key vào MODEL_API_KEY trong .env rồi khởi động lại."
+              : "Đọc ảnh đang tắt."}{" "}
+            {can(user.roles, "ai:manage") && (
+              <Link href="/admin/ai" className="text-primary underline">
+                Mở Cài đặt AI
+              </Link>
+            )}
+          </p>
+        )}
+      </section>
+
+      <section className="grid gap-4 md:grid-cols-2">
+        {GROUPS.map((g) => {
+          const ts = g.templates.filter((t) => templates.includes(t));
+          if (!ts.length) return null;
+          return (
+            <div key={g.title} className="bg-card space-y-3 rounded-xl border p-5">
+              <h2 className="flex items-center gap-2 font-semibold">
+                <span className="bg-secondary text-primary flex size-8 items-center justify-center rounded-lg">
+                  <g.icon className="size-4" aria-hidden />
+                </span>
+                {g.title}
+              </h2>
+              {ts.map((t) => (
+                <div key={t} className={cn("space-y-2", ts.length > 1 && "border-t pt-3 first-of-type:border-0")}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-medium">{TEMPLATE_SPEC[t].label}</p>
+                    <span className="text-muted-foreground text-xs">{TEMPLATE_INFO[t].forWho}</span>
+                  </div>
+                  <p className="text-muted-foreground text-sm">{TEMPLATE_INFO[t].hint}</p>
+                  <p className="text-xs">
+                    <span className="text-muted-foreground">Cột bắt buộc: </span>
+                    {TEMPLATE_SPEC[t].required.map((f) => TEMPLATE_HEADER[f]).join(", ")}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <a href={templateUrl(t)} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                      <Download /> Tải mẫu .xlsx
+                    </a>
+                    <Link href={`/admin/import?template=${t}#upload`} className={buttonVariants({ size: "sm" })}>
+                      <Upload /> Nhập file
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </section>
 
       <section className="space-y-2">
         <h2 className="font-semibold">Các lượt gần đây</h2>
@@ -85,12 +142,12 @@ export default async function ImportPage({ searchParams }: PageProps<"/admin/imp
             Chưa có lượt import nào.
           </p>
         ) : (
-          <div className="bg-card rounded-xl border">
+          <div className="bg-card overflow-x-auto rounded-xl border">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>File</TableHead>
-                  <TableHead>Mẫu</TableHead>
+                  <TableHead>Loại</TableHead>
                   <TableHead>Trạng thái</TableHead>
                   <TableHead>Dòng</TableHead>
                   <TableHead>Lúc</TableHead>

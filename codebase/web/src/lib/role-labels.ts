@@ -2,7 +2,7 @@
 export const ROLE_LABEL: Record<string, string> = {
   admin: "Admin",
   staff: "Staff",
-  lecturer: "Giảng viên",
+  lecturer: "Coach", // key stays "lecturer"; the program calls them coaches
   mentor: "Mentor",
   lab_coach: "Lab coach",
   student: "Sinh viên",
@@ -19,5 +19,6 @@ export const PEOPLE_LABEL: Record<string, string> = {
   mentor_duty: "Mentor",
   workshop: "Mentor",
   office_hour: "Phụ trách",
+  preclass: "Lab coach",
 };
 export const peopleLabel = (eventType: string) => PEOPLE_LABEL[eventType] ?? "Phụ trách";

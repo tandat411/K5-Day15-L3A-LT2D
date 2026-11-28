@@ -2,28 +2,41 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   Bell,
+  BookOpenCheck,
+  BookUp,
+  Bot,
   CalendarDays,
   Clock,
   FileUp,
   Image,
   LayoutDashboard,
   LayoutGrid,
+  ClipboardCheck,
+  ClipboardList,
+  Newspaper,
+  Megaphone,
+  MessageCircleQuestion,
   PanelLeftClose,
   PanelLeftOpen,
   Plug,
   Presentation,
   ShieldCheck,
+  Sparkles,
   User,
   Users,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { originHref } from "@/lib/breadcrumbs";
 import { SIDEBAR_COOKIE } from "@/lib/ui-prefs";
 import { cn } from "@/lib/utils";
 
 const ICONS = {
+  BookOpenCheck,
+  BookUp,
+  Bot,
   LayoutDashboard,
   CalendarDays,
   Presentation,
@@ -35,30 +48,42 @@ const ICONS = {
   Clock,
   ShieldCheck,
   Image,
+  Sparkles,
+  Megaphone,
+  MessageCircleQuestion,
+  ClipboardCheck,
+  ClipboardList,
+  Newspaper,
 };
-export type NavSection = "overview" | "schedule" | "work" | "data" | "system" | "account";
+export type NavSection = "overview" | "work" | "schedule" | "plan" | "comms" | "system" | "account";
 export type NavItem = {
   href: string;
   label: string;
   icon: keyof typeof ICONS;
   section: NavSection;
-  mobile?: boolean; // shown directly in the bottom bar; the rest go under "Thêm"
+  mobile?: number; // position in the phone bottom bar (1 = first); items without it go under "Thêm"
+  mobileLabel?: string; // shorter label for the bottom bar
+  accent?: boolean; // the raised centre button ("Hỏi")
+  badge?: number; // e.g. jobs waiting for confirmation
 };
 
 // Order = order on screen. Admin sections are drawn together inside a separate "Quản trị" block;
 // "account" is pinned to the bottom of the sidebar.
 const SECTIONS: { key: NavSection; title: string; admin?: boolean }[] = [
   { key: "overview", title: "Tổng quan" },
+  { key: "work", title: "Công việc của tôi" }, // coaches / mentors: their jobs come before the calendar
   { key: "schedule", title: "Lịch & sự kiện" },
-  { key: "work", title: "Công việc của tôi" },
-  { key: "data", title: "Người dùng & dữ liệu", admin: true },
-  { key: "system", title: "Hệ thống", admin: true },
+  { key: "plan", title: "Lên kế hoạch", admin: true }, // put schedules in: shifts, import, images
+  { key: "comms", title: "Thông báo & hỗ trợ", admin: true }, // tell people, answer questions
+  { key: "system", title: "Hệ thống", admin: true }, // accounts, integrations, push
   { key: "account", title: "Tài khoản" },
 ];
 
+// Came into a detail page from somewhere (`?from=`)? That page stays highlighted, matching the breadcrumb.
 function useIsActive() {
   const pathname = usePathname();
-  return (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const origin = originHref(pathname, useSearchParams().get("from"));
+  return (href: string) => (origin ? href === origin : pathname === href || pathname.startsWith(`${href}/`));
 }
 
 function groupBySection(items: NavItem[], keep: (s: (typeof SECTIONS)[number]) => boolean = () => true) {
@@ -82,8 +107,16 @@ function SidebarLink({ item, active, collapsed }: { item: NavItem; active: boole
           : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
-      <Icon className={cn("size-4.5 shrink-0", active && "text-primary")} aria-hidden />
+      <span className="relative">
+        <Icon className={cn("size-4.5 shrink-0", active && "text-primary")} aria-hidden />
+        {!!item.badge && collapsed && <span className="bg-brand-red absolute -top-1 -right-1 size-2 rounded-full" />}
+      </span>
       <span className={cn("truncate", collapsed && "sr-only")}>{item.label}</span>
+      {!!item.badge && !collapsed && (
+        <span className="bg-brand-red ml-auto rounded-full px-1.5 text-[10px] leading-4 font-semibold text-white tabular-nums">
+          {item.badge}
+        </span>
+      )}
     </Link>
   );
 }
@@ -214,8 +247,9 @@ export function Sidebar({ items, defaultCollapsed = false }: { items: NavItem[];
 
 export function BottomNav({ items }: { items: NavItem[] }) {
   const isActive = useIsActive();
+  const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
-  const primary = items.filter((i) => i.mobile);
+  const primary = items.filter((i) => i.mobile).sort((a, b) => a.mobile! - b.mobile!);
   const rest = items.filter((i) => !i.mobile);
   const restActive = rest.some((i) => isActive(i.href));
 
@@ -227,6 +261,9 @@ export function BottomNav({ items }: { items: NavItem[] }) {
   const pill = (active: boolean) =>
     cn("flex h-7 w-12 items-center justify-center rounded-full transition-colors", active && "bg-secondary");
 
+  // The "Hỏi" screen has its own input pinned to the bottom of the screen.
+  if (pathname === "/hoi") return null;
+
   return (
     <>
       <nav
@@ -236,6 +273,21 @@ export function BottomNav({ items }: { items: NavItem[] }) {
         {primary.map((item) => {
           const Icon = ICONS[item.icon];
           const active = isActive(item.href);
+          if (item.accent) {
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className="text-primary flex flex-1 flex-col items-center gap-1 pb-1.5 text-[11px] font-semibold"
+              >
+                <span className="bg-primary text-primary-foreground ring-card -mt-5 flex size-12 items-center justify-center rounded-full shadow-lg ring-4">
+                  <Icon className="size-5.5" aria-hidden />
+                </span>
+                {item.mobileLabel ?? item.label}
+              </Link>
+            );
+          }
           return (
             <Link
               key={item.href}
@@ -243,10 +295,15 @@ export function BottomNav({ items }: { items: NavItem[] }) {
               aria-current={active ? "page" : undefined}
               className={cn("flex-1", tab(active))}
             >
-              <span className={pill(active)}>
+              <span className={cn(pill(active), "relative")}>
                 <Icon className="size-5" aria-hidden />
+                {!!item.badge && (
+                  <span className="bg-brand-red absolute -top-0.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white">
+                    {item.badge > 9 ? "9+" : item.badge}
+                  </span>
+                )}
               </span>
-              {item.label}
+              {item.mobileLabel ?? item.label}
             </Link>
           );
         })}

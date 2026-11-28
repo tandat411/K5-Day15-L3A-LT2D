@@ -22,17 +22,22 @@ export const ACTIONS = [
   "notification:self",
   "file:upload",
   "audit:read",
+  "assistant:ask", // ask about one's OWN schedule
+  "assistant:ask_others", // ask about anyone's schedule (admin only)
+  "announcement:manage", // class announcements the assistant reads + its admin queue
+  "ai:manage", // AI settings: features on/off, model, daily limits, token budget (admin only)
+  "lesson:manage", // post / fix pre-class lessons (admin: every khoá; coach, lab coach: their khoá)
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
-const SIGNED_IN_SELF_SERVICE: Action[] = ["event:read", "workshop:register", "notification:self"];
+const SIGNED_IN_SELF_SERVICE: Action[] = ["event:read", "workshop:register", "notification:self", "assistant:ask"];
 
 export const PERMISSIONS: Record<RoleKey, readonly Action[]> = {
   admin: ACTIONS,
   staff: [...SIGNED_IN_SELF_SERVICE, "user:read"],
-  lecturer: SIGNED_IN_SELF_SERVICE,
+  lecturer: [...SIGNED_IN_SELF_SERVICE, "lesson:manage"],
   mentor: SIGNED_IN_SELF_SERVICE,
-  lab_coach: SIGNED_IN_SELF_SERVICE,
+  lab_coach: [...SIGNED_IN_SELF_SERVICE, "lesson:manage"],
   student: SIGNED_IN_SELF_SERVICE,
   guest: ["event:read"], // public events only, see canViewEvent
 };
@@ -46,6 +51,21 @@ export function can(roles: readonly RoleKey[], action: Action): boolean {
 }
 
 export type EventVisibility = "public" | "internal" | "assigned";
+
+// Who an event is for, on top of visibility: khoá (everyone in or working with that khoá) and level
+// (students only). Empty list = no limit. People assigned to the event always see it.
+// Mirrored in SQL by audienceWhere() in events.ts.
+export function inEventAudience(
+  event: { cohorts: readonly string[]; levels: readonly string[] },
+  person: { roles: readonly RoleKey[]; cohorts: readonly string[]; level: string | null; isAssignee: boolean },
+): boolean {
+  if (person.isAssignee || person.roles.some((r) => r === "admin" || r === "staff")) return true;
+  if (event.cohorts.length && !person.cohorts.some((c) => event.cohorts.includes(c))) return false;
+  const student = person.roles.includes("student") && !person.roles.some((r) => STAFF_LIKE.includes(r));
+  if (student && event.levels.length && !(person.level && event.levels.includes(person.level))) return false;
+  return true;
+}
+const STAFF_LIKE: RoleKey[] = ["lecturer", "mentor", "lab_coach"];
 
 export type ViewContext = {
   roles: readonly RoleKey[];

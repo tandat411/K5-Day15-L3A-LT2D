@@ -29,7 +29,7 @@ export async function GET() {
     [{ value: "" }, { value: "" }],
     [
       { value: "Vai trò hợp lệ" },
-      { value: "Sinh viên, Giảng viên, Mentor, Lab coach, Staff, Khách (nhiều vai trò: cách nhau dấu phẩy)" },
+      { value: "Sinh viên, Coach, Lab coach, Mentor, Staff, Khách (nhiều vai trò: cách nhau dấu phẩy)" },
     ],
     [{ value: "Không hỗ trợ" }, { value: "Admin — cấp tay trong trang Người dùng" }],
     [{ value: "Tối đa" }, { value: "500 dòng mỗi file" }],

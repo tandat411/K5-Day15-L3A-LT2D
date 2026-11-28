@@ -1,7 +1,7 @@
 // Service worker: caches the static app shell + an offline page. It deliberately does NOT
 // cache API responses or authenticated HTML (personal schedules must not live in the cache).
 // Also shows web push messages sent through Firebase Cloud Messaging (data-only payload).
-const CACHE = "vinuni-shell-v2";
+const CACHE = "vinuni-shell-v3"; // bump when icons or the shell change (old caches are deleted on activate)
 const SHELL = ["/offline", "/icons/icon-192.png", "/icons/icon-512.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {

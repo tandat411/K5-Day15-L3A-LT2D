@@ -134,6 +134,43 @@ docker compose exec web npm run db:seed
 - Người dùng tự bật trên từng thiết bị ở `/profile`.
 - Tối đa 10 thông báo / người / giờ; mỗi (người, sự kiện, mốc nhắc) chỉ gửi một lần.
 
+### Phân công ca, Bảng tin & nhắc việc
+
+- **Admin lên kế hoạch:** tạo workshop, office hour, mentor duty bằng form, Nhập CSV / Excel, hoặc Ảnh & file. Gán người phụ trách, hoặc điền "Mở đăng ký ca" để coach, lab coach, mentor tự đăng ký.
+- **Người được giao** (`/viec`, "Việc của tôi"):
+  - Nhận ca, hoặc báo bận kèm lý do.
+  - Đăng ký ca trống; huỷ được khi còn trên 24 giờ.
+  - Admin đổi giờ ca thì người đã nhận phải xác nhận lại.
+- **Admin theo dõi** ở `/admin/shifts`: ca chưa có người, có người báo bận, chưa xác nhận khi còn dưới 24 giờ, còn chỗ trống.
+- **Bảng tin** (`/admin/notices`):
+  - Gửi tin tới đúng nhóm theo khoá, level, lớp, vai trò, và chỉ hiện trong khoảng ngày đã đặt.
+  - Loại "Nhắc đăng ký" kèm link form ở hệ thống khác. Người dùng tự bấm "Tôi đã đăng ký xong" để ngừng bị nhắc.
+- **Nhắc tự động** (worker, 5 phút một lần):
+  - Báo khi tin mới hiện.
+  - Nhắc trước hạn 3 ngày và 1 ngày; tin quan trọng thêm mốc 3 giờ và báo admin danh sách người chưa xong.
+  - Mọi thông báo đẩy đi qua `notification_outbox`: chống gửi trùng, giờ yên lặng 23:00–07:00, gộp nhiều tin thành một.
+
+### Logo & biểu tượng app
+
+`public/brand/logo-vinuni.png` là nguồn duy nhất. Chạy `npm run brand:icons` để tạo lại favicon, apple-touch-icon, icon 192/512/maskable và ảnh chia sẻ link (dùng phần chữ V cho biểu tượng vuông). Mỗi lần đổi icon thì tăng tên cache trong `public/sw.js`. Máy đã cài app ra màn hình chính phải cài lại mới thấy biểu tượng mới.
+
+### Trợ lý "Hỏi lịch" (AI)
+
+| Biến | Ý nghĩa |
+|---|---|
+| `MODEL_PROVIDER` | `gemini` (dùng cho nhóm), `openai`, `anthropic`, hoặc `fake` (mặc định: không gọi AI) |
+| `MODEL_NAME` | Tên model mặc định, VD `gemini-3.5-flash-lite` (đổi được ở `/admin/ai`) |
+| `MODEL_API_KEY` | Key lấy ở Google AI Studio. Chỉ nằm ở server, không bao giờ gửi xuống trình duyệt |
+| `ASSISTANT_DAILY_LIMIT` | Số câu hỏi / ngày của học viên khi admin chưa lưu **Cài đặt AI** (mặc định 20). Sau đó giới hạn theo vai trò, model, bật/tắt tính năng và ngân sách token tháng chỉnh ở `/admin/ai` (key vẫn chỉ ở `.env`) |
+| `PRECLASS_WEBHOOK_SECRET` | Mã bí mật (≥ 16 ký tự) của cổng nhận bài học trước `POST /api/integrations/preclass/webhook` (Preclass → Make / Zapier / Apps Script). Trống = cổng tắt. Cách gửi và JSON mẫu: trang `/admin/lessons` |
+
+- **Luồng 7 bước** giống bản chạy thử `codebase/agent.py`: chỉ bước 5 gọi AI; đọc ngày, lấy lịch, phát hiện lệch nguồn và kiểm câu trả lời đều là code (`src/lib/assistant/`).
+- **Chưa có key:** trợ lý vẫn chạy, trả lời theo thời khoá biểu và ghi rõ "chưa đọc nội dung thông báo".
+- **Dữ liệu cho AI:** admin dán thông báo ở `/admin/announcements`. AI chỉ nhận lịch và thông báo của đúng người hỏi.
+- **Quyền:** chỉ admin hỏi được lịch của người khác (theo email hoặc MSSV).
+- **Lệch nguồn:** tạo bản nháp ở `/admin/assistant`; học viên chỉ nhận thông tin sau khi admin xác nhận.
+- **Chi phí:** mỗi câu hỏi ghi số token (lấy từ API) vào bảng `assistant_requests`, không lưu nội dung câu hỏi. Xem tổng ở `/admin/assistant`.
+
 ## Cấu trúc
 
 ```

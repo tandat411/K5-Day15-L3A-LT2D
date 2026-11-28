@@ -40,6 +40,7 @@ const ACCENT: Record<string, string> = {
   mentor_duty: "#6B4A8A",
   workshop: "#C4232A",
   office_hour: "#8A6116",
+  preclass: "#1F6F7A", // "Học trước" (pre-class lessons)
 };
 
 function details(e: EventExtras) {

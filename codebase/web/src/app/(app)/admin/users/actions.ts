@@ -2,12 +2,14 @@
 // Admin: users & roles. Every action re-checks the session and the permission on the
 // server, validates input with Zod, then writes an audit log entry.
 import { revalidatePath } from "next/cache";
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { writeAudit } from "@/lib/audit";
+import { cohortCode } from "@/lib/cohort-rules";
 import { canRemoveRole, ROLE_KEYS } from "@/lib/permissions";
 import { ForbiddenError, requirePermission } from "@/lib/session";
+import { hashPassword } from "better-auth/crypto";
 import { createCredentialUser } from "@/lib/users";
 
 export type ActionResult = { ok: boolean; message: string };
@@ -174,19 +176,146 @@ export async function updateUserProfile(_prev: ActionResult | null, formData: Fo
   const { userId, ...fields } = parsed.data;
   if (fields.studentCode && (await studentCodeTaken(fields.studentCode, userId)))
     return { ok: false, message: "MSSV này đã thuộc tài khoản khác" };
+  // Lớp (student membership) — only when the form shows it ("courseField" marker).
+  const course = formData.has("courseField")
+    ? z
+        .string()
+        .uuid()
+        .or(z.literal(""))
+        .safeParse(formData.get("courseId") ?? "")
+    : null;
+  if (course && !course.success) return { ok: false, message: "Lớp không hợp lệ" };
+  if (course?.data) {
+    const [c] = await db
+      .select({ id: schema.courses.id })
+      .from(schema.courses)
+      .where(and(eq(schema.courses.id, course.data), isNull(schema.courses.deletedAt)));
+    if (!c) return { ok: false, message: "Lớp không tồn tại" };
+  }
+  // Khoá tham gia (coach, lab coach, mentor, staff) — only when the form shows it ("staffCohortsField").
+  const staffCohorts = formData.has("staffCohortsField")
+    ? z.array(cohortCode).max(30).safeParse(formData.getAll("staffCohorts").map(String))
+    : null;
+  if (staffCohorts && !staffCohorts.success) return { ok: false, message: "Mã khoá không hợp lệ" };
   const updated = await db
     .update(schema.users)
     .set({ ...fields, updatedAt: new Date() })
     .where(and(eq(schema.users.id, userId), isNull(schema.users.deletedAt)))
     .returning({ id: schema.users.id });
   if (updated.length === 0) return { ok: false, message: "Người dùng không tồn tại" };
+  if (course) {
+    await db
+      .delete(schema.courseMembers)
+      .where(and(eq(schema.courseMembers.userId, userId), eq(schema.courseMembers.memberRole, "student")));
+    if (course.data)
+      await db
+        .insert(schema.courseMembers)
+        .values({ courseId: course.data, userId, memberRole: "student" })
+        .onConflictDoNothing();
+  }
+  if (staffCohorts?.data) {
+    const wanted = [...new Set(staffCohorts.data)];
+    await db.delete(schema.staffCohorts).where(eq(schema.staffCohorts.userId, userId));
+    if (wanted.length)
+      await db
+        .insert(schema.staffCohorts)
+        .values(wanted.map((cohort) => ({ userId, cohort })))
+        .onConflictDoNothing();
+  }
   await writeAudit({
     actorUserId: g.actorId,
     action: "user.update",
     entityType: "user",
     entityId: userId,
-    metadata: fields,
+    metadata: { ...fields, courseId: course?.data ?? undefined, staffCohorts: staffCohorts?.data },
   });
   revalidatePath("/admin/users");
   return { ok: true, message: "Đã lưu thông tin tài khoản" };
+}
+
+// Coach / lab coach / mentor ↔ khoá. "on" adds the person to that khoá (they then see its events and
+// show up first when an admin assigns people for it); "off" removes them. Students use users.cohort.
+const TEAM_ROLES = ["lecturer", "lab_coach", "mentor", "staff"];
+const staffCohort = z.object({ userId: z.string().uuid(), cohort: cohortCode, on: z.enum(["1", "0"]) });
+
+export async function setStaffCohort(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  const g = await guard();
+  if ("ok" in g) return g;
+  const parsed = staffCohort.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ" };
+  const { userId, cohort, on } = parsed.data;
+  const [staff] = await db
+    .select({ n: count() })
+    .from(schema.userRoles)
+    .innerJoin(schema.roles, eq(schema.userRoles.roleId, schema.roles.id))
+    .where(and(eq(schema.userRoles.userId, userId), inArray(schema.roles.key, TEAM_ROLES)));
+  if (!staff.n) return { ok: false, message: "Chỉ đội ngũ (coach, lab coach, mentor, staff) mới gán theo khoá" };
+  if (on === "1") await db.insert(schema.staffCohorts).values({ userId, cohort }).onConflictDoNothing();
+  else
+    await db
+      .delete(schema.staffCohorts)
+      .where(and(eq(schema.staffCohorts.userId, userId), eq(schema.staffCohorts.cohort, cohort)));
+  await writeAudit({
+    actorUserId: g.actorId,
+    action: on === "1" ? "staff_cohort.add" : "staff_cohort.remove",
+    entityType: "user",
+    entityId: userId,
+    metadata: { cohort },
+  });
+  revalidatePath("/admin/users");
+  return { ok: true, message: on === "1" ? `Đã thêm vào khoá ${cohort}` : `Đã bỏ khỏi khoá ${cohort}` };
+}
+
+// Admin sets a new password for someone (forgotten password, first login…). Either a typed password
+// (≥ 8 chars) or "use the MSSV" (the program's default). The person is signed out everywhere.
+// The password itself is never logged.
+const passwordReset = z
+  .object({
+    userId: z.string().uuid(),
+    password: z.string().max(128).optional().default(""),
+    useStudentCode: z
+      .enum(["on"])
+      .optional()
+      .transform((v) => v === "on"),
+  })
+  .refine((v) => v.useStudentCode || v.password.length >= 8, {
+    message: "Mật khẩu mới cần ≥ 8 ký tự (hoặc chọn dùng MSSV)",
+  });
+
+export async function resetPassword(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  const g = await guard();
+  if ("ok" in g) return g;
+  const parsed = passwordReset.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ" };
+  const { userId, useStudentCode } = parsed.data;
+  const [user] = await db
+    .select({ id: schema.users.id, studentCode: schema.users.studentCode })
+    .from(schema.users)
+    .where(and(eq(schema.users.id, userId), isNull(schema.users.deletedAt)));
+  if (!user) return { ok: false, message: "Người dùng không tồn tại" };
+  const password = useStudentCode ? (user.studentCode ?? "") : parsed.data.password;
+  if (useStudentCode && password.length < 3) return { ok: false, message: "Tài khoản này chưa có MSSV" };
+
+  const hash = await hashPassword(password);
+  const updated = await db
+    .update(schema.accounts)
+    .set({ password: hash, updatedAt: new Date() })
+    .where(and(eq(schema.accounts.userId, userId), eq(schema.accounts.providerId, "credential")))
+    .returning({ id: schema.accounts.id });
+  if (!updated.length)
+    await db.insert(schema.accounts).values({ userId, accountId: userId, providerId: "credential", password: hash });
+  await db.delete(schema.sessions).where(eq(schema.sessions.userId, userId)); // sign out everywhere
+  await writeAudit({
+    actorUserId: g.actorId,
+    action: "user.password_reset",
+    entityType: "user",
+    entityId: userId,
+    metadata: { method: useStudentCode ? "student_code" : "typed" },
+  });
+  return {
+    ok: true,
+    message: useStudentCode
+      ? "Đã đặt mật khẩu = MSSV, người dùng cần đăng nhập lại"
+      : "Đã đặt mật khẩu mới, người dùng cần đăng nhập lại",
+  };
 }

@@ -22,5 +22,9 @@ export const config = {
     "/profile/:path*",
     "/duties/:path*",
     "/office-hours/:path*",
+    "/hoi/:path*",
+    "/viec/:path*",
+    "/thong-bao/:path*",
+    "/hoc-truoc/:path*",
   ],
 };

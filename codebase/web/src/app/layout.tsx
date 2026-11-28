@@ -11,11 +11,18 @@ const font = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
+  // Absolute base for the link-preview image (src/app/opengraph-image.png).
+  metadataBase: new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000"),
   title: { default: "VinUni Schedule", template: "%s · VinUni Schedule" },
   description: "Lịch học, lịch dạy, mentor duty, workshop và office hour ở một nơi.",
   applicationName: "VinUni Schedule",
   appleWebApp: { capable: true, title: "VinUni Schedule", statusBarStyle: "default" },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  icons: { apple: "/icons/apple-touch-icon.png" }, // favicon + icon.png come from src/app (npm run brand:icons)
+  openGraph: {
+    title: "VinUni Schedule",
+    description: "Lịch học, lịch dạy, workshop, office hour và nhắc lịch.",
+    locale: "vi_VN",
+  },
 };
 
 export const viewport: Viewport = {

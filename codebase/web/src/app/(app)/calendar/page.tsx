@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { ImportLink } from "@/components/import-link";
 import { buttonVariants } from "@/components/ui/button";
 import { assignableUsers, filterOptions } from "@/lib/events";
 import { can } from "@/lib/permissions";
@@ -24,11 +25,14 @@ export default async function CalendarPage() {
           <h1 className="text-primary text-2xl font-semibold">Lịch</h1>
           <p className="text-muted-foreground text-sm">Chỉ hiện những sự kiện bạn được phép xem.</p>
         </div>
-        {canCreate && (
-          <Link href="/calendar/events/new" className={buttonVariants()}>
-            <Plus /> Tạo sự kiện
-          </Link>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {can(user.roles, "csv:import") && <ImportLink />}
+          {canCreate && (
+            <Link href="/calendar/events/new" className={buttonVariants()}>
+              <Plus /> Tạo sự kiện
+            </Link>
+          )}
+        </div>
       </div>
       <CalendarShell {...options} people={people} />
     </div>

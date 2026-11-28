@@ -1,8 +1,9 @@
 // Zod schemas for event input and calendar queries. Pure (no I/O) → unit-tested in event-schemas.test.ts.
 import { z } from "zod";
+import { cohortCode } from "@/lib/cohort-rules";
 import { parseVnLocal } from "@/lib/datetime";
 
-export const EVENT_TYPE_KEYS = ["class", "teaching", "mentor_duty", "workshop", "office_hour"] as const;
+export const EVENT_TYPE_KEYS = ["class", "teaching", "mentor_duty", "workshop", "office_hour", "preclass"] as const;
 export type EventTypeKey = (typeof EVENT_TYPE_KEYS)[number];
 export const VISIBILITIES = ["public", "internal", "assigned"] as const;
 
@@ -13,9 +14,16 @@ export const ASSIGNEE_ROLE_BY_TYPE = {
   mentor_duty: "mentor",
   workshop: "owner",
   office_hour: "instructor",
+  preclass: "instructor",
 } as const satisfies Record<EventTypeKey, "owner" | "instructor" | "mentor" | "lab_coach" | "attendee">;
 
 const MAX_RANGE_DAYS = 62;
+// Who it is for: khoá / level codes (empty = everyone). Duplicates removed.
+const codes = z
+  .array(cohortCode)
+  .max(30)
+  .default([])
+  .transform((v) => [...new Set(v)]);
 const optionalUuid = z
   .string()
   .trim()
@@ -73,6 +81,15 @@ export const eventInput = z
       .pipe(z.string().url("Link không hợp lệ").startsWith("https://", "Link phải bắt đầu bằng https://").optional()),
     visibility: z.enum(VISIBILITIES),
     assigneeIds: z.array(z.string().uuid()).max(50).default([]),
+    cohorts: codes,
+    levels: codes,
+    // Empty = admin assigns; a number = that many coaches / mentors may sign up themselves.
+    signupSlots: z
+      .string()
+      .trim()
+      .optional()
+      .transform((v) => (v ? Number(v) : null))
+      .pipe(z.number().int("Số người phải là số nguyên").min(1).max(50).nullable()),
     confirmConflicts: z
       .enum(["on"])
       .optional()
@@ -102,6 +119,8 @@ export const workshopInput = z
       .pipe(z.string().url("Link không hợp lệ").startsWith("https://", "Link phải bắt đầu bằng https://").optional()),
     visibility: z.enum(VISIBILITIES),
     assigneeIds: z.array(z.string().uuid()).max(20).default([]),
+    cohorts: codes,
+    levels: codes,
     capacity: z
       .string()
       .trim()
@@ -132,12 +151,14 @@ export const workshopInput = z
   });
 export type WorkshopInput = z.infer<typeof workshopInput>;
 
+const MULTI = new Set(["assigneeIds", "cohorts", "levels"]);
+
 // FormData → plain object (keeps multi-value fields as arrays).
 export function formDataToEventObject(form: FormData): Record<string, unknown> {
   const obj: Record<string, unknown> = {};
   for (const [key, value] of form.entries()) {
     if (typeof value !== "string") continue;
-    if (key === "assigneeIds") obj.assigneeIds = [...((obj.assigneeIds as string[]) ?? []), value];
+    if (MULTI.has(key)) obj[key] = [...((obj[key] as string[]) ?? []), value];
     else obj[key] = value;
   }
   return obj;

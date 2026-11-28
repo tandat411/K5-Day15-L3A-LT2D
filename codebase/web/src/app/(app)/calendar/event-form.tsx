@@ -3,10 +3,12 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
+import { AudienceAndPeople, DeliveryFields, FormSection } from "@/components/event-fields";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { isPerCohortType, type StaffPerson } from "@/lib/cohort-rules";
 import { saveEvent, type SaveEventResult } from "./actions";
 
 type Option = { id: string; code: string; name: string };
@@ -22,11 +24,14 @@ export type EventFormDefaults = {
   onlineUrl: string;
   visibility: string;
   assigneeIds: string[];
+  cohorts: string[];
+  levels: string[];
+  signupSlots?: number | null;
 };
 
 const selectClass = "border-input bg-background h-8 w-full rounded-lg border px-2 text-sm";
 const VISIBILITY_LABEL: Record<string, string> = {
-  assigned: "Chỉ người được phân công và thành viên khoá học",
+  assigned: "Chỉ người được phân công và học viên của lớp",
   internal: "Mọi người đã đăng nhập",
   public: "Công khai (cả khách)",
 };
@@ -38,9 +43,13 @@ export function EventForm(props: {
   types: { key: string; label: string }[];
   courses: Option[];
   locations: Option[];
-  people: { id: string; name: string; email: string }[];
+  people: StaffPerson[];
+  cohortOptions: string[];
+  levelOptions: string[];
 }) {
   const { defaults, types, courses, locations, people } = props;
+  const [typeKey, setTypeKey] = useState(defaults.typeKey);
+  const perCohort = isPerCohortType(typeKey);
   const [state, setState] = useState<SaveEventResult | null>(null);
   const [pending, startTransition] = useTransition();
   const err = (field: string) => state?.fieldErrors?.[field];
@@ -57,98 +66,126 @@ export function EventForm(props: {
     >
       {defaults.id && <input type="hidden" name="id" value={defaults.id} />}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Loại sự kiện" htmlFor="typeKey" error={err("typeKey")}>
-          <select id="typeKey" name="typeKey" defaultValue={defaults.typeKey} className={selectClass}>
-            {types.map((t) => (
-              <option key={t.key} value={t.key}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+      <FormSection step={1} title="Loại & nội dung">
+        <div className="grid gap-4 sm:grid-cols-[14rem_1fr]">
+          <Field label="Loại sự kiện" htmlFor="typeKey" error={err("typeKey")}>
+            <select
+              id="typeKey"
+              name="typeKey"
+              value={typeKey}
+              onChange={(e) => setTypeKey(e.target.value)}
+              className={selectClass}
+            >
+              {types.map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Tiêu đề" htmlFor="title" error={err("title")}>
+            <Input id="title" name="title" defaultValue={defaults.title} required aria-invalid={!!err("title")} />
+          </Field>
+        </div>
+        <Field label="Mô tả" htmlFor="description" error={err("description")}>
+          <textarea
+            id="description"
+            name="description"
+            defaultValue={defaults.description}
+            rows={3}
+            className="border-input bg-background w-full rounded-lg border px-2.5 py-2 text-sm"
+          />
         </Field>
-        <Field label="Ai được xem" htmlFor="visibility" error={err("visibility")}>
-          <select id="visibility" name="visibility" defaultValue={defaults.visibility} className={selectClass}>
-            {Object.entries(VISIBILITY_LABEL).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
+      </FormSection>
 
-      <Field label="Tiêu đề" htmlFor="title" error={err("title")}>
-        <Input id="title" name="title" defaultValue={defaults.title} required aria-invalid={!!err("title")} />
-      </Field>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Bắt đầu (giờ Việt Nam)" htmlFor="startsAt" error={err("startsAt")}>
-          <Input id="startsAt" name="startsAt" type="datetime-local" defaultValue={defaults.startsAt} required />
-        </Field>
-        <Field label="Kết thúc" htmlFor="endsAt" error={err("endsAt")}>
-          <Input id="endsAt" name="endsAt" type="datetime-local" defaultValue={defaults.endsAt} required />
-        </Field>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="Phòng" htmlFor="locationId" error={err("locationId")}>
-          <select id="locationId" name="locationId" defaultValue={defaults.locationId} className={selectClass}>
-            <option value="">— Không có / online —</option>
-            {locations.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.code} — {l.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Khoá học" htmlFor="courseId" error={err("courseId")}>
-          <select id="courseId" name="courseId" defaultValue={defaults.courseId} className={selectClass}>
-            <option value="">— Không gắn khoá —</option>
-            {courses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.code} — {c.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Link online (https)" htmlFor="onlineUrl" error={err("onlineUrl")}>
-          <Input id="onlineUrl" name="onlineUrl" type="url" defaultValue={defaults.onlineUrl} placeholder="https://" />
-        </Field>
-      </div>
-
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Người phụ trách (coach · giảng viên · mentor — hiện trên lịch)</legend>
-        {people.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Chưa có giảng viên, mentor hay lab coach nào.</p>
-        ) : (
-          <div className="grid max-h-48 gap-1 overflow-y-auto rounded-lg border p-2 sm:grid-cols-2">
-            {people.map((p) => (
-              <label key={p.id} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  name="assigneeIds"
-                  value={p.id}
-                  defaultChecked={defaults.assigneeIds.includes(p.id)}
-                />
-                <span>
-                  {p.name} <span className="text-muted-foreground text-xs">{p.email}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        )}
-      </fieldset>
-
-      <Field label="Mô tả" htmlFor="description" error={err("description")}>
-        <textarea
-          id="description"
-          name="description"
-          defaultValue={defaults.description}
-          rows={3}
-          className="border-input bg-background w-full rounded-lg border px-2.5 py-2 text-sm"
+      <FormSection
+        step={2}
+        title="Thời gian & hình thức"
+        hint={perCohort ? "Giờ Việt Nam. Mentor duty, office hour thường online." : "Giờ Việt Nam."}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Bắt đầu" htmlFor="startsAt" error={err("startsAt")}>
+            <Input id="startsAt" name="startsAt" type="datetime-local" defaultValue={defaults.startsAt} required />
+          </Field>
+          <Field label="Kết thúc" htmlFor="endsAt" error={err("endsAt")}>
+            <Input id="endsAt" name="endsAt" type="datetime-local" defaultValue={defaults.endsAt} required />
+          </Field>
+        </div>
+        <DeliveryFields
+          locations={locations}
+          locationId={defaults.locationId}
+          onlineUrl={defaults.onlineUrl}
+          errors={state?.fieldErrors}
+          defaultMode={perCohort ? "online" : "onsite"}
         />
-      </Field>
+      </FormSection>
+
+      <FormSection
+        step={3}
+        title={perCohort ? "Dành cho khoá nào & ai phụ trách" : "Lớp & người phụ trách"}
+        hint={
+          perCohort
+            ? "Theo khoá, không theo lớp. Người phụ trách nhận ca trong “Việc của tôi”."
+            : "Học viên của lớp thấy buổi này. Người phụ trách hiện trên lịch."
+        }
+      >
+        {!perCohort && (
+          <Field label="Lớp" htmlFor="courseId" error={err("courseId")}>
+            <select id="courseId" name="courseId" defaultValue={defaults.courseId} className={selectClass}>
+              <option value="">— Không gắn lớp —</option>
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code} — {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <AudienceAndPeople
+          key={perCohort ? "cohort" : "class"}
+          showAudience={perCohort}
+          cohortOptions={props.cohortOptions}
+          levelOptions={props.levelOptions}
+          cohorts={defaults.cohorts}
+          levels={defaults.levels}
+          people={people}
+          assigneeIds={defaults.assigneeIds}
+          peopleLabel={perCohort ? "Coach / lab coach / mentor phụ trách" : "Coach / giảng viên phụ trách"}
+          errors={state?.fieldErrors}
+        />
+        {typeKey !== "class" && (
+          <Field label="Mở đăng ký ca (số người cần)" htmlFor="signupSlots" error={err("signupSlots")}>
+            <Input
+              id="signupSlots"
+              name="signupSlots"
+              type="number"
+              min={1}
+              max={50}
+              inputMode="numeric"
+              defaultValue={defaults.signupSlots ?? ""}
+              placeholder="Để trống = admin tự giao"
+              className="max-w-xs"
+            />
+            <p className="text-muted-foreground text-xs">
+              Điền số người để coach, lab coach, mentor (của khoá đã chọn) tự đăng ký ca trong “Việc của tôi”.
+            </p>
+          </Field>
+        )}
+        <details className="text-sm">
+          <summary className="text-muted-foreground cursor-pointer">Nâng cao: ai được xem</summary>
+          <div className="mt-2 max-w-md">
+            <Field label="Ai được xem" htmlFor="visibility" error={err("visibility")}>
+              <select id="visibility" name="visibility" defaultValue={defaults.visibility} className={selectClass}>
+                {Object.entries(VISIBILITY_LABEL).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        </details>
+      </FormSection>
 
       {state && !state.ok && (
         <Alert variant="destructive" aria-live="polite">

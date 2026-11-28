@@ -2,6 +2,7 @@
 // error report. Pure functions (no DB) so every rule is unit-tested in csv-import.test.ts.
 import { createHash } from "node:crypto";
 import Papa from "papaparse";
+import { splitCodes } from "@/lib/cohort-rules";
 import { parseVnLocal } from "@/lib/datetime";
 import type { EventTypeKey } from "@/lib/event-schemas";
 
@@ -65,8 +66,8 @@ export const FIELD_LABEL: Record<Field, string> = {
   full_name: "Họ và tên",
   email: "Email",
   student_code: "MSSV (mật khẩu mặc định)",
-  cohort: "Khóa (VD K5)",
-  level: "Level (VD L3)",
+  cohort: "Khóa (VD K5; nhiều khoá cách nhau bởi ;)",
+  level: "Level (VD L3; nhiều level cách nhau bởi ;)",
   role: "Vai trò (trống = Sinh viên)",
   password: "Mật khẩu (trống = MSSV)",
 };
@@ -99,7 +100,7 @@ export const TEMPLATE_SPEC: Record<CsvTemplate, TemplateSpec> = {
     label: "Mentor duty",
     eventType: "mentor_duty",
     required: ["date", "start_time", "end_time", "assignee_emails"],
-    optional: ["title", "location_code", "online_url", "visibility", "description"],
+    optional: ["title", "cohort", "level", "online_url", "location_code", "visibility", "description"],
     defaultTitle: "Mentor duty",
     defaultVisibility: "assigned",
   },
@@ -107,14 +108,33 @@ export const TEMPLATE_SPEC: Record<CsvTemplate, TemplateSpec> = {
     label: "Workshop",
     eventType: "workshop",
     required: ["title", "date", "start_time", "end_time"],
-    optional: ["location_code", "online_url", "assignee_emails", "capacity", "summary", "description", "visibility"],
-    defaultVisibility: "public",
+    optional: [
+      "cohort",
+      "level",
+      "online_url",
+      "location_code",
+      "assignee_emails",
+      "capacity",
+      "summary",
+      "description",
+      "visibility",
+    ],
+    defaultVisibility: "internal",
   },
   office_hour: {
     label: "Office hour",
     eventType: "office_hour",
     required: ["date", "start_time", "end_time"],
-    optional: ["title", "course_code", "location_code", "online_url", "assignee_emails", "visibility", "description"],
+    optional: [
+      "title",
+      "cohort",
+      "level",
+      "online_url",
+      "location_code",
+      "assignee_emails",
+      "visibility",
+      "description",
+    ],
     defaultTitle: "Office hour",
     defaultVisibility: "internal",
   },
@@ -143,8 +163,10 @@ const ALIASES: Record<Field, string[]> = {
     "lecturer email",
     "mentor email",
     "nguoi phu trach",
+    "email nguoi phu trach",
     "giang vien",
     "mentor",
+    "coach",
   ],
   visibility: ["visibility", "hien thi", "quyen xem"],
   capacity: ["capacity", "suc chua", "so cho"],
@@ -227,6 +249,131 @@ export function autoMap(headers: string[], template: CsvTemplate): Mapping {
   return mapping;
 }
 
+// ----------------------------------------------------------------- templates for admins (Excel files + cards)
+// Column titles used in the downloadable .xlsx (each one is also an alias above, so autoMap finds it).
+export const TEMPLATE_HEADER: Record<Field, string> = {
+  title: "Tiêu đề",
+  date: "Ngày",
+  start_time: "Bắt đầu",
+  end_time: "Kết thúc",
+  course_code: "Lớp",
+  location_code: "Phòng",
+  online_url: "Link online",
+  assignee_emails: "Email người phụ trách",
+  visibility: "Hiển thị",
+  capacity: "Sức chứa",
+  summary: "Tóm tắt",
+  description: "Mô tả",
+  full_name: "Họ và tên",
+  email: "Email",
+  student_code: "MSSV",
+  cohort: "Khóa",
+  level: "Level",
+  role: "Vai trò",
+  password: "Mật khẩu",
+};
+
+// Who each template is for + one example row (invented data) for the template file.
+export const TEMPLATE_INFO: Record<
+  CsvTemplate,
+  { group: string; forWho: string; hint: string; example: Partial<Record<Field, string>> }
+> = {
+  class_schedule: {
+    group: "Lịch cho học viên",
+    forWho: "Học viên của lớp",
+    hint: "Mỗi dòng một buổi học. Học viên thuộc lớp (cột Lớp) sẽ thấy buổi đó.",
+    example: {
+      title: "LEC 20 — Agent nâng cao",
+      date: "07/12/2026",
+      start_time: "09:00",
+      end_time: "13:00",
+      course_code: "L3A",
+      location_code: "H209",
+      assignee_emails: "coach@vinuni.edu.vn",
+    },
+  },
+  teaching_schedule: {
+    group: "Lịch cho giảng viên / coach",
+    forWho: "Coach",
+    hint: "Buổi dạy giao cho người phụ trách — họ nhận ca trong “Việc của tôi”.",
+    example: {
+      title: "Dạy LEC 20",
+      date: "07/12/2026",
+      start_time: "09:00",
+      end_time: "13:00",
+      assignee_emails: "giangvien@vinuni.edu.vn",
+      course_code: "L3A",
+      location_code: "H209",
+    },
+  },
+  mentor_duty: {
+    group: "Ca cho mentor / lab coach",
+    forWho: "Mentor, lab coach",
+    hint: "Ca trực theo khoá (cột Khóa), thường online. Người có email trong file được giao ca và cần bấm “Nhận ca”.",
+    example: {
+      title: "Mentor duty — hỗ trợ lab",
+      date: "08/12/2026",
+      start_time: "14:00",
+      end_time: "18:00",
+      assignee_emails: "mentor@vinuni.edu.vn",
+      cohort: "K5",
+      online_url: "https://meet.example.com/mentor-duty",
+    },
+  },
+  office_hour: {
+    group: "Ca cho mentor / lab coach",
+    forWho: "Coach, mentor (người trực) · học viên (người đến hỏi)",
+    hint: "Office hour theo khoá (cột Khóa, Level), thường online; người phụ trách nhận ca như mentor duty.",
+    example: {
+      title: "Office hour — hỏi đáp lab",
+      date: "09/12/2026",
+      start_time: "19:30",
+      end_time: "20:30",
+      online_url: "https://meet.example.com/office-hour",
+      assignee_emails: "coach@vinuni.edu.vn",
+      cohort: "K5",
+      level: "L3",
+    },
+  },
+  workshop: {
+    group: "Sự kiện chung",
+    forWho: "Học viên các khoá được chọn (đăng ký giữ chỗ)",
+    hint: "Workshop theo khoá (cột Khóa; trống = mọi khoá), thường online, có sức chứa; học viên đăng ký trong mục Workshop.",
+    example: {
+      title: "Workshop: Pitching cho demo",
+      date: "10/12/2026",
+      start_time: "09:30",
+      end_time: "11:00",
+      cohort: "K5; K6",
+      online_url: "https://meet.example.com/pitching",
+      assignee_emails: "coach@vinuni.edu.vn",
+      capacity: "40",
+      summary: "Luyện pitch 3 phút cho Demo Day",
+    },
+  },
+  user_accounts: {
+    group: "Tài khoản",
+    forWho: "Học viên, mentor, lab coach, giảng viên",
+    hint: "Tạo tài khoản theo khoá / level / lớp. Mật khẩu mặc định là MSSV.",
+    example: {},
+  },
+};
+
+// Which template a file most likely is, from its column titles. A template counts only when ALL its
+// required columns are present; more matched columns (and more required ones) rank higher.
+export function detectTemplate(headers: string[], allowed: readonly CsvTemplate[]): CsvTemplate[] {
+  return allowed
+    .map((t) => {
+      const mapping = autoMap(headers, t);
+      const spec = TEMPLATE_SPEC[t];
+      const complete = spec.required.every((f) => mapping[f]);
+      return { t, complete, score: Object.keys(mapping).length * 10 + spec.required.length };
+    })
+    .filter((x) => x.complete)
+    .sort((a, b) => b.score - a.score)
+    .map((x) => x.t);
+}
+
 export function missingRequired(mapping: Mapping, template: CsvTemplate): Field[] {
   return TEMPLATE_SPEC[template].required.filter((f) => !mapping[f]);
 }
@@ -250,6 +397,8 @@ export type ImportRow = {
   onlineUrl: string | null;
   visibility: "public" | "internal" | "assigned";
   assigneeIds: string[];
+  cohorts: string[]; // khoá the event is for (per-khoá types); empty = everyone
+  levels: string[];
   capacity: number | null;
   summary: string | null;
   description: string | null;
@@ -344,6 +493,10 @@ export function validateRow(
     if (!Number.isInteger(capacity) || capacity < 1) err("capacity", "Sức chứa phải là số nguyên ≥ 1");
   }
 
+  // Khoá / level: "K5; K6" → ["K5","K6"] (only the per-khoá templates have these columns).
+  const cohorts = splitCodes(get("cohort"));
+  const levels = splitCodes(get("level"));
+
   if (errors.length || !startsAt || !endsAt) return { ok: false, errors };
   return {
     ok: true,
@@ -365,6 +518,8 @@ export function validateRow(
       onlineUrl,
       visibility: vis as ImportRow["visibility"],
       assigneeIds: [...new Set(assigneeIds)],
+      cohorts,
+      levels,
       capacity,
       summary: get("summary") || null,
       description: get("description") || null,

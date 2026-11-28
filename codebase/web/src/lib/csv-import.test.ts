@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   autoMap,
   buildErrorCsv,
+  CSV_TEMPLATES,
+  detectTemplate,
+  TEMPLATE_HEADER,
+  TEMPLATE_SPEC,
   decodeCsv,
   findRowConflicts,
   missingRequired,
@@ -184,5 +188,24 @@ describe("error report", () => {
     expect(lines[1]).toContain("3,"); // data row 2 is line 3 in the sheet
     expect(lines[1]).toContain("Phòng: Phòng không tồn tại: Z | Trùng lịch");
     expect(lines[1]).toContain("'=cmd()");
+  });
+});
+
+describe("import templates for admins", () => {
+  it("every downloadable template's column titles are recognised by autoMap", () => {
+    for (const t of CSV_TEMPLATES) {
+      const spec = TEMPLATE_SPEC[t];
+      const fields = [...spec.required, ...spec.optional];
+      const headers = fields.map((f) => TEMPLATE_HEADER[f]);
+      expect(autoMap(headers, t), t).toEqual(Object.fromEntries(fields.map((f) => [f, TEMPLATE_HEADER[f]])));
+    }
+  });
+  it("detects the kind of file from its columns", () => {
+    const all = CSV_TEMPLATES;
+    expect(detectTemplate(["Họ và tên", "Email", "MSSV", "Khóa"], all)[0]).toBe("user_accounts");
+    expect(detectTemplate(["Ngày", "Bắt đầu", "Kết thúc", "Email", "Phòng"], all)[0]).toBe("mentor_duty");
+    expect(detectTemplate(["Tiêu đề", "Ngày", "Bắt đầu", "Kết thúc", "Lớp", "Phòng"], all)[0]).toBe("class_schedule");
+    expect(detectTemplate(["Tiêu đề", "Ngày", "Bắt đầu", "Kết thúc", "Sức chứa", "Tóm tắt"], all)[0]).toBe("workshop");
+    expect(detectTemplate(["Tên", "Số điện thoại"], all)).toEqual([]);
   });
 });

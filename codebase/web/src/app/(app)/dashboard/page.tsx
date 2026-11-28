@@ -9,11 +9,16 @@ import {
   MapPin,
   Presentation,
   ShieldCheck,
+  Sparkles,
   Sun,
   Users,
   Video,
 } from "lucide-react";
 import { EventList } from "@/components/event-list";
+import { NoticeCard } from "@/components/notice-card";
+import { countPendingTasks } from "@/lib/assignments";
+import { activeNoticesFor } from "@/lib/notices";
+import { toNoticeView } from "@/lib/notice-view";
 import { LiveClock } from "@/components/live-clock";
 import { UserAvatar } from "@/components/user-avatar";
 import { formatRelative, formatVnDateTime, formatVnRange, formatVnTime, vnDayKey, vnNow } from "@/lib/datetime";
@@ -57,14 +62,21 @@ const placeOf = (e: EventListItem) => e.locationCode ?? (e.onlineUrl ? "Online" 
 export default async function DashboardPage() {
   const user = await requireUser();
   const { now, dayKey, hour, label } = vnNow();
-  const [week, workshops] = await Promise.all([
+  const doesWork = user.roles.some((r) => ["admin", "staff", "mentor", "lab_coach", "lecturer"].includes(r));
+  const [week, workshops, notices, pendingTasks] = await Promise.all([
     upcomingForMe(user, { limit: 200, hours: 24 * 7 }),
     myUpcomingWorkshops(user.id),
+    activeNoticesFor(user),
+    doesWork ? countPendingTasks(user.id) : 0,
   ]);
   const today = week.filter((e) => vnDayKey(e.startsAt) <= dayKey); // started today or earlier and still running
   const later = week.filter((e) => vnDayKey(e.startsAt) > dayKey);
   const next = week[0] ?? null;
   const isLive = (e: EventListItem) => e.startsAt <= now && e.endsAt > now;
+  const openRegs = notices.filter((n) => n.kind === "registration" && !n.done);
+  const urgent = openRegs.find((n) => n.importance !== "normal" || n.pinned) ?? null;
+  const todo = openRegs.filter((n) => n.id !== urgent?.id);
+  const news = notices.filter((n) => n.kind !== "registration");
   const isGuest = user.roles.length === 1 && user.roles[0] === "guest";
 
   const stats = [
@@ -96,6 +108,33 @@ export default async function DashboardPage() {
         <p className="bg-warning text-warning-foreground rounded-lg px-4 py-3 text-sm">
           Tài khoản chưa được cấp vai trò nên chỉ xem được nội dung công khai. Liên hệ quản trị viên.
         </p>
+      )}
+
+      {/* Important "please register" items stay pinned on top until done or expired. */}
+      {urgent && <NoticeCard n={toNoticeView(urgent, now)} compact />}
+
+      {/* Quick ask → /hoi?q=… (plain GET form, works before JS loads) */}
+      {can(user.roles, "assistant:ask") && (
+        <form action="/hoi" className="relative" role="search" aria-label="Hỏi về lịch">
+          <Sparkles className="text-primary absolute top-1/2 left-4 size-5 -translate-y-1/2" aria-hidden />
+          <input
+            name="q"
+            required
+            minLength={2}
+            maxLength={300}
+            enterKeyHint="send"
+            placeholder="Hỏi lịch: Thứ 7 này học phòng nào?"
+            aria-label="Câu hỏi về lịch"
+            className="bg-card focus-visible:ring-ring/50 h-13 w-full rounded-2xl border pr-14 pl-12 text-[15px] shadow-sm outline-none focus-visible:ring-3"
+          />
+          <button
+            type="submit"
+            aria-label="Hỏi"
+            className="bg-primary text-primary-foreground absolute top-1/2 right-1.5 flex size-10 -translate-y-1/2 items-center justify-center rounded-xl"
+          >
+            <ArrowRight className="size-5" aria-hidden />
+          </button>
+        </form>
       )}
 
       {/* Next up */}
@@ -131,7 +170,7 @@ export default async function DashboardPage() {
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             <Link
-              href={`/calendar/events/${next.id}`}
+              href={`/calendar/events/${next.id}?from=dashboard`}
               className="text-primary inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-4 text-sm font-medium hover:bg-white/90"
             >
               Xem chi tiết <ArrowRight className="size-4" aria-hidden />
@@ -156,6 +195,38 @@ export default async function DashboardPage() {
         </section>
       )}
 
+      {/* Things to do: registrations (external forms) + jobs waiting for my answer */}
+      {(todo.length > 0 || pendingTasks > 0) && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Việc cần làm</h2>
+            <Link href="/thong-bao" className="text-primary text-sm hover:underline">
+              Tất cả
+            </Link>
+          </div>
+          {pendingTasks > 0 && (
+            <Link
+              href="/viec"
+              className="bg-warning text-warning-foreground flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-medium"
+            >
+              Bạn có {pendingTasks} ca chờ xác nhận
+              <ArrowRight className="size-4" aria-hidden />
+            </Link>
+          )}
+          {todo.slice(0, 3).map((n) => (
+            <NoticeCard key={n.id} n={toNoticeView(n, now)} compact />
+          ))}
+        </section>
+      )}
+      {news.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Bảng tin</h2>
+          {news.slice(0, 2).map((n) => (
+            <NoticeCard key={n.id} n={toNoticeView(n, now)} compact />
+          ))}
+        </section>
+      )}
+
       {/* Stats */}
       <ul className="grid grid-cols-3 gap-3">
         {stats.map(({ label, value, icon: Icon }) => (
@@ -167,7 +238,7 @@ export default async function DashboardPage() {
         ))}
       </ul>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Today + coming days */}
         <div className="space-y-6 lg:col-span-2">
           <section>
@@ -186,7 +257,7 @@ export default async function DashboardPage() {
                 {today.map((e) => (
                   <li key={e.id}>
                     <Link
-                      href={`/calendar/events/${e.id}`}
+                      href={`/calendar/events/${e.id}?from=dashboard`}
                       className="hover:bg-muted flex items-center gap-4 px-4 py-3"
                     >
                       <span className="w-12 shrink-0 text-sm leading-tight tabular-nums">
@@ -215,7 +286,7 @@ export default async function DashboardPage() {
 
           <section>
             <h2 className="mb-3 font-semibold">Những ngày tới</h2>
-            <EventList events={later.slice(0, 8)} empty="Không có lịch nào trong 6 ngày tiếp theo." />
+            <EventList from="dashboard" events={later.slice(0, 8)} empty="Không có lịch nào trong 6 ngày tiếp theo." />
           </section>
         </div>
 

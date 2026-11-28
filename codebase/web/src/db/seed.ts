@@ -23,6 +23,7 @@ const EVENT_TYPES = [
   { key: "mentor_duty", label: "Mentor duty", color: "#F3ECF7" },
   { key: "workshop", label: "Workshop", color: "#FBEEEE" },
   { key: "office_hour", label: "Office hour", color: "#FDF5E1" },
+  { key: "preclass", label: "Học trước", color: "#E7F3F5" },
 ];
 
 function required(name: string): string {
@@ -90,6 +91,13 @@ async function main() {
       { courseId: course.id, userId: demo.student, memberRole: "student" },
       { courseId: course.id, userId: demo.lecturer, memberRole: "lecturer" },
     ])
+    .onConflictDoNothing();
+
+  // Demo khoá: the student is in K5 / L3; the demo coach, mentor and lab coach work with K5 (invented data).
+  await db.update(schema.users).set({ cohort: "K5", level: "L3" }).where(eq(schema.users.id, demo.student));
+  await db
+    .insert(schema.staffCohorts)
+    .values([demo.lecturer, demo.mentor, demo.lab_coach].map((userId) => ({ userId, cohort: "K5" })))
     .onConflictDoNothing();
 
   const types = Object.fromEntries((await db.select().from(schema.eventTypes)).map((t) => [t.key, t.id]));
@@ -237,6 +245,114 @@ async function main() {
       .insert(schema.eventAssignees)
       .values({ eventId: row.id, userId: demo.lecturer, roleInEvent: "instructor" })
       .onConflictDoNothing();
+  }
+
+  // Demo class announcements for "Hỏi lịch" (all invented): a room change, a student rumour (not official),
+  // and two OFFICIAL notices that disagree on a start time → the assistant must flag "lệch nguồn".
+  const eventDay = async (key: string) => {
+    const [row] = await db.select().from(schema.events).where(eq(schema.events.importKey, key));
+    const vn = new Date(row.startsAt.getTime() + 7 * 3_600_000);
+    return `${String(vn.getUTCDate()).padStart(2, "0")}/${String(vn.getUTCMonth() + 1).padStart(2, "0")}`;
+  };
+  const [lab1, lec1, lab2] = await Promise.all([
+    eventDay("seed:class-2"),
+    eventDay("seed:class-1"),
+    eventDay("seed:class-3"),
+  ]);
+  const demoAnnouncements = [
+    {
+      channel: "discord",
+      official: true,
+      author: "Ban đào tạo (demo)",
+      content: `[L3A] LAB ${lab1}: chuyển sang phòng H305, giờ giữ nguyên.`,
+    },
+    { channel: "zalo", official: false, author: "Học viên (demo)", content: `Nghe nói LEC ${lec1} nghỉ hả mọi người?` },
+    {
+      channel: "discord",
+      official: true,
+      author: "Key coach L3A (demo)",
+      content: `LAB ${lab2} bắt đầu 14:00 như lịch.`,
+    },
+    {
+      channel: "email",
+      official: true,
+      author: "Ban đào tạo (demo)",
+      content: `LAB ${lab2} dời sang 15:00 do trùng phòng.`,
+    },
+  ] as const;
+  for (const [i, a] of demoAnnouncements.entries()) {
+    const [exists] = await db
+      .select({ id: schema.announcements.id })
+      .from(schema.announcements)
+      .where(eq(schema.announcements.content, a.content));
+    if (exists) continue;
+    await db.insert(schema.announcements).values({
+      ...a,
+      courseId: course.id,
+      postedAt: new Date(Date.now() - (6 - i) * 3_600_000),
+      createdBy: admin.id,
+    });
+  }
+
+  // Demo: an open shift coaches / mentors can sign up for (2 people wanted).
+  await db
+    .insert(schema.events)
+    .values({
+      importKey: "seed:duty-open",
+      eventTypeId: types.mentor_duty,
+      title: "Mentor duty — trực lab buổi tối",
+      startsAt: at(3, 18, 0),
+      endsAt: at(3, 21, 0),
+      visibility: "internal",
+      locationId: h201.id,
+      signupSlots: 2,
+      source: "manual",
+      createdBy: admin.id,
+    })
+    .onConflictDoNothing();
+
+  // Demo notices (Bảng tin). Links point to example.com — the real forms live in another system.
+  const demoNotices = [
+    {
+      title: "Chọn track chuyên sâu giai đoạn 2 (demo)",
+      body: "Mỗi học viên chọn 1 track chuyên sâu cho giai đoạn 2. Điền form trước hạn; đăng ký xong bấm “Tôi đã đăng ký xong”.",
+      kind: "registration" as const,
+      importance: "important" as const,
+      linkUrl: "https://example.com/form-chon-track",
+      startsAt: new Date(Date.now() - 3_600_000),
+      endsAt: at(4, 23, 59),
+      audience: { cohorts: [], levels: [], courseIds: [], roles: ["student"] },
+      pinned: true,
+    },
+    {
+      title: "Đăng ký tham dự Demo Day (tuỳ chọn, demo)",
+      body: "Ai muốn trình bày sản phẩm ở Demo Day thì đăng ký giữ slot.",
+      kind: "registration" as const,
+      importance: "normal" as const,
+      linkUrl: "https://example.com/form-demo-day",
+      startsAt: new Date(Date.now() - 3_600_000),
+      endsAt: at(10, 23, 59),
+      audience: { cohorts: [], levels: [], courseIds: [], roles: [] },
+      pinned: false,
+    },
+    {
+      title: "Lịch nghỉ lễ cuối năm (demo)",
+      body: "Không có lớp từ 31/12 đến 02/01. Office hour online vẫn mở theo lịch.",
+      kind: "info" as const,
+      importance: "normal" as const,
+      linkUrl: null,
+      startsAt: new Date(Date.now() - 3_600_000),
+      endsAt: at(20, 23, 59),
+      audience: { cohorts: [], levels: [], courseIds: [], roles: [] },
+      pinned: false,
+    },
+  ];
+  for (const x of demoNotices) {
+    const [exists] = await db
+      .select({ id: schema.notices.id })
+      .from(schema.notices)
+      .where(eq(schema.notices.title, x.title));
+    if (!exists) await db.insert(schema.notices).values({ ...x, push: true, createdBy: admin.id });
   }
 
   console.log(

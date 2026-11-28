@@ -1,7 +1,7 @@
 // CSV import against the database. Used by the admin pages (preview, small files) and by the
 // worker (large files). analyzeImport is read-only; runImport writes.
 import "server-only";
-import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { writeAudit } from "@/lib/audit";
 import {
@@ -20,6 +20,7 @@ import {
   type Mapping,
   type RowError,
 } from "@/lib/csv-import";
+import { notifyAssigned, syncAssignees } from "@/lib/assignments";
 import { saveGeneratedCsv } from "@/lib/files";
 import { getObject } from "@/lib/storage";
 import { validateUserRows, type ValidatedRow } from "@/lib/user-import";
@@ -188,6 +189,23 @@ export async function runImport(importId: string, actorUserId: string | null): P
         t.id,
       ]),
     );
+    // Times before this import (re-import of a moved session asks assignees to confirm again).
+    const previousTimes = new Map(
+      a.valid.length
+        ? (
+            await db
+              .select({ key: schema.events.importKey, startsAt: schema.events.startsAt, endsAt: schema.events.endsAt })
+              .from(schema.events)
+              .where(
+                inArray(
+                  schema.events.importKey,
+                  a.valid.map((v) => v.importKey),
+                ),
+              )
+          ).map((r) => [r.key!, r])
+        : [],
+    );
+    const notifyLater: { eventId: string; added: string[]; reconfirm: string[] }[] = [];
     for (const row of a.valid) {
       // (empty for user_accounts)
       await db.transaction(async (tx) => {
@@ -200,6 +218,8 @@ export async function runImport(importId: string, actorUserId: string | null): P
           courseId: row.courseId,
           locationId: row.locationId,
           onlineUrl: row.onlineUrl,
+          cohorts: row.cohorts,
+          levels: row.levels,
           visibility: row.visibility,
           source: "csv" as const,
           importKey: row.importKey,
@@ -210,17 +230,13 @@ export async function runImport(importId: string, actorUserId: string | null): P
           .values({ ...values, createdBy: actorUserId })
           .onConflictDoUpdate({ target: schema.events.importKey, set: values })
           .returning({ id: schema.events.id });
-        await tx.delete(schema.eventAssignees).where(eq(schema.eventAssignees.eventId, event.id));
-        if (row.assigneeIds.length) {
-          const role = row.typeKey === "mentor_duty" ? "mentor" : row.typeKey === "workshop" ? "owner" : "instructor";
-          await tx.insert(schema.eventAssignees).values(
-            row.assigneeIds.map((userId) => ({
-              eventId: event.id,
-              userId,
-              roleInEvent: role as "mentor" | "owner" | "instructor",
-            })),
-          );
-        }
+        const role = row.typeKey === "mentor_duty" ? "mentor" : row.typeKey === "workshop" ? "owner" : "instructor";
+        const before = previousTimes.get(row.importKey);
+        const timeChanged =
+          !!before &&
+          (before.startsAt.getTime() !== row.startsAt.getTime() || before.endsAt.getTime() !== row.endsAt.getTime());
+        const c = await syncAssignees(tx, event.id, row.assigneeIds, role, { timeChanged });
+        notifyLater.push({ eventId: event.id, ...c });
         if (row.typeKey === "workshop") {
           await tx
             .insert(schema.workshops)
@@ -232,6 +248,8 @@ export async function runImport(importId: string, actorUserId: string | null): P
         }
       });
     }
+
+    for (const n of notifyLater) await notifyAssigned(n.eventId, n.added, n.reconfirm);
 
     await saveErrors(importId, a.errors, a.rows);
     const errorRows = new Set(a.errors.map((e) => e.rowNumber)).size;

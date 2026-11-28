@@ -28,8 +28,11 @@ const ROLE_ALIASES: Record<string, Exclude<RoleKey, "admin">> = {
   gv: "lecturer",
   lecturer: "lecturer",
   mentor: "mentor",
-  coach: "lab_coach",
+  // "Coach" is the lecturer role (teaches / runs sessions); lab coach is a separate role.
+  coach: "lecturer",
   "lab coach": "lab_coach",
+  labcoach: "lab_coach",
+  "lab-coach": "lab_coach",
   staff: "staff",
   "nhan vien": "staff",
   "tro giang": "staff",

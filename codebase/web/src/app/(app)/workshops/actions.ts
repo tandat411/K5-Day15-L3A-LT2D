@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
+import { notifyAssigned, syncAssignees } from "@/lib/assignments";
 import { writeAudit } from "@/lib/audit";
 import { formDataToEventObject, workshopInput } from "@/lib/event-schemas";
 import { saveImageUpload } from "@/lib/files";
@@ -87,6 +88,8 @@ export async function saveWorkshop(_prev: WorkshopResult | null, formData: FormD
     locationId: input.locationId ?? null,
     onlineUrl: input.onlineUrl ?? null,
     visibility: input.visibility,
+    cohorts: input.cohorts,
+    levels: input.levels,
   };
   const workshopValues = {
     summary: input.summary || null,
@@ -96,11 +99,12 @@ export async function saveWorkshop(_prev: WorkshopResult | null, formData: FormD
     ...(coverFileId ? { coverFileId } : {}),
   };
 
+  let changes = { added: [] as string[], reconfirm: [] as string[] };
+  let savedEventId = "";
   const workshopId = await db.transaction(async (tx) => {
     let eventId = existingEventId;
     if (eventId) {
       await tx.update(schema.events).set(eventValues).where(eq(schema.events.id, eventId));
-      await tx.delete(schema.eventAssignees).where(eq(schema.eventAssignees.eventId, eventId));
     } else {
       const [e] = await tx
         .insert(schema.events)
@@ -108,11 +112,8 @@ export async function saveWorkshop(_prev: WorkshopResult | null, formData: FormD
         .returning({ id: schema.events.id });
       eventId = e.id;
     }
-    if (assigneeIds.length) {
-      await tx
-        .insert(schema.eventAssignees)
-        .values(assigneeIds.map((userId) => ({ eventId: eventId!, userId, roleInEvent: "owner" as const })));
-    }
+    changes = await syncAssignees(tx, eventId!, assigneeIds, "owner", { timeChanged: false });
+    savedEventId = eventId!;
     if (id) {
       await tx.update(schema.workshops).set(workshopValues).where(eq(schema.workshops.id, id.data));
       return id.data;
@@ -131,6 +132,7 @@ export async function saveWorkshop(_prev: WorkshopResult | null, formData: FormD
     entityId: workshopId,
   });
   refresh(workshopId);
+  await notifyAssigned(savedEventId, changes.added, changes.reconfirm);
   redirect(`/workshops/${workshopId}`);
 }
 

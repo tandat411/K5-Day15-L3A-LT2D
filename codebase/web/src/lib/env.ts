@@ -32,6 +32,13 @@ const schema = z.object({
   DISCORD_GUILD_ID: z.string().optional(),
   // Web push (server side). The browser config lives in NEXT_PUBLIC_FIREBASE_*.
   FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  // Schedule assistant ("Hỏi lịch"). fake = no API call, the code-built answer is used.
+  MODEL_PROVIDER: z.enum(["fake", "gemini", "openai", "anthropic"]).default("fake"),
+  MODEL_NAME: z.string().optional(),
+  MODEL_API_KEY: z.string().optional(),
+  // Gateway for pre-class lessons (preclass-online.com via Make / Zapier / Apps Script). Empty = gateway off.
+  PRECLASS_WEBHOOK_SECRET: z.string().min(16, "PRECLASS_WEBHOOK_SECRET cần ≥ 16 ký tự").optional().or(z.literal("")),
+  ASSISTANT_DAILY_LIMIT: z.coerce.number().int().min(1).max(500).default(20),
 });
 
 export type Env = z.infer<typeof schema>;

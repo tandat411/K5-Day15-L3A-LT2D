@@ -40,7 +40,7 @@ export type PlannedReminder = {
 };
 
 export function typeAllowed(typeKey: string, p: Prefs): boolean {
-  if (typeKey === "class" || typeKey === "teaching") return p.classReminder;
+  if (typeKey === "class" || typeKey === "teaching" || typeKey === "preclass") return p.classReminder;
   if (typeKey === "mentor_duty") return p.mentorDuty;
   if (typeKey === "workshop") return p.workshop;
   if (typeKey === "office_hour") return p.officeHour;

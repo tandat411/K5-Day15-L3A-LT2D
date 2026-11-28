@@ -1,18 +1,9 @@
+import { LessonAiBlock } from "@/components/lesson-ai";
+import { lessonForEvent } from "@/lib/lessons";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  CalendarClock,
-  Info,
-  MapPin,
-  Pencil,
-  RefreshCw,
-  UserPlus,
-  Video,
-} from "lucide-react";
+import { ArrowRight, BookOpen, CalendarClock, Info, MapPin, Pencil, RefreshCw, UserPlus, Video } from "lucide-react";
 import { z } from "zod";
 import { buttonVariants } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
@@ -24,6 +15,8 @@ import { peopleLabel } from "@/lib/role-labels";
 import { requireUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { workshopForEvent } from "@/lib/workshops";
+import { CrumbLabel } from "@/components/breadcrumbs";
+import { FROM } from "@/lib/breadcrumbs";
 import { DeleteEventButton } from "../../delete-event-button";
 
 export const metadata: Metadata = { title: "Chi tiết sự kiện" };
@@ -58,14 +51,17 @@ function Row({ icon: Icon, label, children }: { icon: typeof Info; label: string
   );
 }
 
-export default async function EventDetailPage({ params }: PageProps<"/calendar/events/[id]">) {
+export default async function EventDetailPage({ params, searchParams }: PageProps<"/calendar/events/[id]">) {
   const user = await requireUser();
   const { id } = await params;
+  const fromParam = (await searchParams).from;
+  const from = typeof fromParam === "string" && fromParam in FROM ? `?from=${fromParam}` : "";
   if (!z.string().uuid().safeParse(id).success) notFound();
   // Not found, deleted, or not visible to this user → the same 404 (do not reveal that it exists).
   const event = await getEvent(user, id);
   if (!event) notFound();
   const workshop = event.typeKey === "workshop" ? await workshopForEvent(event.id) : null;
+  const lesson = event.typeKey === "preclass" ? await lessonForEvent(user, event.id) : null;
   const cover = fileUrl(workshop?.coverFileId);
 
   const { now } = vnNow();
@@ -78,10 +74,7 @@ export default async function EventDetailPage({ params }: PageProps<"/calendar/e
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <Link href="/calendar" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-        <ArrowLeft /> Về lịch
-      </Link>
-
+      <CrumbLabel segment={event.id} label={event.title} />
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Main information */}
         <article className="bg-card overflow-hidden rounded-2xl border lg:col-span-2">
@@ -126,7 +119,11 @@ export default async function EventDetailPage({ params }: PageProps<"/calendar/e
                     )}
                   </>
                 ) : event.onlineUrl ? (
-                  "Online"
+                  lesson ? (
+                    "Online — tự học"
+                  ) : (
+                    "Online"
+                  )
                 ) : (
                   <span className="text-warning-foreground">Chưa có phòng hay link</span>
                 )}
@@ -138,14 +135,14 @@ export default async function EventDetailPage({ params }: PageProps<"/calendar/e
                 </Row>
               )}
               {event.onlineUrl && (
-                <Row icon={Video} label="Học online">
+                <Row icon={Video} label={lesson ? "Bài trên Preclass" : "Học online"}>
                   <a
                     href={event.onlineUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-primary underline-offset-4 hover:underline"
                   >
-                    Vào buổi online ↗
+                    {lesson ? "Mở bài học ↗" : "Vào buổi online ↗"}
                   </a>
                 </Row>
               )}
@@ -159,12 +156,20 @@ export default async function EventDetailPage({ params }: PageProps<"/calendar/e
                 <p className="text-muted-foreground text-sm">Chưa có mô tả.</p>
               )}
             </section>
+            {lesson && (
+              <section className="space-y-2 border-t pt-4">
+                <LessonAiBlock lesson={lesson} compact />
+                <Link href={`/hoc-truoc#bai-${lesson.id}`} className="text-primary text-sm underline">
+                  Xem đầy đủ ở mục Học trước
+                </Link>
+              </section>
+            )}
           </div>
         </article>
 
         {/* Side: people + actions */}
         <aside className="space-y-4">
-          <section className="bg-card rounded-2xl border p-5">
+          <section className={cn("bg-card rounded-2xl border p-5", lesson && !event.assignees.length && "hidden")}>
             <h2 className="mb-3 text-sm font-semibold">{people}</h2>
             {event.assignees.length === 0 ? (
               <p className="text-muted-foreground flex items-start gap-2 text-sm">
@@ -179,7 +184,19 @@ export default async function EventDetailPage({ params }: PageProps<"/calendar/e
                     <UserAvatar name={a.name} image={a.image} />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{a.name}</p>
-                      <p className="text-muted-foreground text-xs">{ROLE_LABEL[a.role] ?? a.role}</p>
+                      <p className="text-muted-foreground text-xs">
+                        {ROLE_LABEL[a.role] ?? a.role} ·{" "}
+                        <span
+                          className={cn(
+                            a.status === "accepted" && "text-success-foreground",
+                            a.status === "pending" && "text-warning-foreground",
+                            a.status === "declined" && "text-destructive",
+                          )}
+                        >
+                          {a.status === "accepted" ? "đã nhận" : a.status === "pending" ? "chờ xác nhận" : "báo bận"}
+                        </span>
+                        {a.status === "declined" && a.note ? ` — ${a.note}` : ""}
+                      </p>
                     </div>
                   </li>
                 ))}
@@ -205,7 +222,7 @@ export default async function EventDetailPage({ params }: PageProps<"/calendar/e
               <div className="flex gap-2">
                 {canEdit && (
                   <Link
-                    href={`/calendar/events/${event.id}/edit`}
+                    href={`/calendar/events/${event.id}/edit${from}`}
                     className={cn(buttonVariants({ variant: "outline" }), "flex-1")}
                   >
                     <Pencil /> Sửa
@@ -216,7 +233,12 @@ export default async function EventDetailPage({ params }: PageProps<"/calendar/e
             )}
             <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
               {synced ? <RefreshCw className="size-3.5" aria-hidden /> : <Info className="size-3.5" aria-hidden />}
-              Nguồn: {SOURCE_LABEL[event.source] ?? event.source}
+              Nguồn:{" "}
+              {lesson
+                ? lesson.source === "preclass"
+                  ? "Preclass (qua cổng kết nối)"
+                  : "Đăng tay"
+                : (SOURCE_LABEL[event.source] ?? event.source)}
               {synced && " · chỉ xem, sửa tại nguồn"}
             </p>
           </section>

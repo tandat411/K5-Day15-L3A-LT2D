@@ -2,10 +2,14 @@
 // Runs as its own process: `npm run worker` or the `worker` service in docker-compose.
 // Started with `--conditions=react-server` so it can share the server modules in src/lib.
 import { PgBoss } from "pg-boss";
+import { alertUnconfirmed } from "@/lib/assignments";
 import { runImport } from "@/lib/csv-import-run";
 import { env } from "@/lib/env";
 import { runSync, syncAllActive } from "@/lib/integrations/sync";
 import { REMINDER_INTERVAL_MINUTES, runReminders } from "@/lib/notifications";
+import { enrichPendingLessons } from "@/lib/lessons";
+import { planNoticeReminders } from "@/lib/notices";
+import { flushOutbox } from "@/lib/outbox";
 import { QUEUES } from "@/lib/queue";
 
 async function main() {
@@ -32,9 +36,19 @@ async function main() {
   await boss.schedule(QUEUES.calendarSync, "*/30 * * * *", {}, { tz: "Asia/Ho_Chi_Minh" });
 
   // Reminders: every REMINDER_INTERVAL_MINUTES minutes.
+  // Every 5 minutes: event reminders, notice reminders, unconfirmed-job alerts, then send the outbox
+  // (quiet hours 23:00–07:00 and digests are handled by the outbox).
   await boss.work(QUEUES.notificationReminder, async () => {
-    const r = await runReminders(new Date());
+    const now = new Date();
+    const r = await runReminders(now);
     if (r.planned) console.log(`[worker] reminders planned ${r.planned}, delivered ${r.sent}`);
+    const queued = (await planNoticeReminders(now)) + (await alertUnconfirmed(now));
+    const sent = await flushOutbox(now);
+    // Pre-class lessons whose AI notes are still missing (gateway call ended early, AI was down…).
+    const lessonsDone = await enrichPendingLessons(3).catch(() => 0);
+    if (lessonsDone) console.log(`[worker] AI notes for ${lessonsDone} lesson(s)`);
+    if (queued || sent.messages)
+      console.log(`[worker] outbox queued ${queued}, sent ${sent.messages} to ${sent.people}`);
   });
   await boss.schedule(
     QUEUES.notificationReminder,

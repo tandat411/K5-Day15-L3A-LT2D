@@ -27,6 +27,8 @@ const columns = {
   capacity: w.capacity,
   registrationOpen: w.registrationOpen,
   registrationDeadline: w.registrationDeadline,
+  cohorts: ev.cohorts,
+  levels: ev.levels,
   registeredCount,
   waitlistCount,
 };
@@ -142,4 +144,19 @@ export async function workshopForEvent(eventId: string) {
     .from(w)
     .where(and(eq(w.eventId, eventId), isNull(w.deletedAt)));
   return row ?? null;
+}
+
+// My registration on each listed workshop (registered / waitlisted), for the workshop cards.
+export async function myRegistrationStatuses(userId: string, workshopIds: string[]) {
+  const map = new Map<string, "registered" | "waitlisted">();
+  if (!workshopIds.length) return map;
+  const r = schema.workshopRegistrations;
+  const rows = await db
+    .select({ workshopId: r.workshopId, status: r.status })
+    .from(r)
+    .where(
+      and(eq(r.userId, userId), inArray(r.workshopId, workshopIds), inArray(r.status, ["registered", "waitlisted"])),
+    );
+  for (const row of rows) map.set(row.workshopId, row.status as "registered" | "waitlisted");
+  return map;
 }

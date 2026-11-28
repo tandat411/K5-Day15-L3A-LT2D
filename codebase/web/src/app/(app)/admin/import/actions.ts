@@ -5,6 +5,9 @@ import { redirect } from "next/navigation";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
+import { callModel } from "@/lib/ai";
+import { aiGate, alertBudget } from "@/lib/ai-config";
+import { modelFor } from "@/lib/ai-settings";
 import { writeAudit } from "@/lib/audit";
 import Papa from "papaparse";
 import { readSheet } from "read-excel-file/node";
@@ -12,6 +15,7 @@ import {
   autoMap,
   CSV_TEMPLATES,
   decodeCsv,
+  detectTemplate,
   FIELDS,
   isUserTemplate,
   parseCsv,
@@ -19,6 +23,10 @@ import {
   type Mapping,
 } from "@/lib/csv-import";
 import { INLINE_IMPORT_MAX_ROWS, loadImport, runImport, savePreview } from "@/lib/csv-import-run";
+import { vnNow } from "@/lib/datetime";
+import { env } from "@/lib/env";
+import { IMAGE_MAX_BYTES, IMAGE_TEMPLATES, imagePrompt, imageRowsToCsv } from "@/lib/image-import";
+import { detectImageType } from "@/lib/image-type";
 import { can } from "@/lib/permissions";
 import { saveCsvUpload } from "@/lib/files";
 import { enqueue, QUEUES } from "@/lib/queue";
@@ -68,10 +76,12 @@ async function toCsvBytes(file: File): Promise<{ ok: true; bytes: Uint8Array } |
 export async function uploadCsv(_prev: ImportResult | null, formData: FormData): Promise<ImportResult> {
   const user = await admin();
   if ("ok" in user) return user;
-  const template = z.enum(CSV_TEMPLATES).safeParse(formData.get("template"));
-  if (!template.success) return { ok: false, message: "Chọn loại dữ liệu (mẫu)" };
-  const denied = templateAllowed(user, template.data);
-  if (denied) return denied;
+  const choice = z.enum([...CSV_TEMPLATES, "auto"]).safeParse(formData.get("template") || "auto");
+  if (!choice.success) return { ok: false, message: "Chọn loại dữ liệu (mẫu)" };
+  if (choice.data !== "auto") {
+    const denied = templateAllowed(user, choice.data);
+    if (denied) return denied;
+  }
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { ok: false, message: "Chưa chọn file" };
 
@@ -83,16 +93,26 @@ export async function uploadCsv(_prev: ImportResult | null, formData: FormData):
   const { headers, rows } = parseCsv(decoded.text);
   if (headers.length === 0 || rows.length === 0) return { ok: false, message: "File không có dòng dữ liệu nào" };
 
+  // "Tự nhận diện": pick the template whose columns the file has (accounts only for admins).
+  const allowed = CSV_TEMPLATES.filter((t) => !templateAllowed(user, t));
+  const template = choice.data === "auto" ? detectTemplate(headers, allowed)[0] : (choice.data as CsvTemplate);
+  if (!template)
+    return {
+      ok: false,
+      message:
+        "Không nhận ra loại file từ tên cột. Chọn loại dữ liệu ở ô bên cạnh, hoặc tải file mẫu để xem cột cần có.",
+    };
+
   const saved = await saveCsvUpload(bytes, file.name, user.id);
   if (!saved.ok) return saved;
   const [imp] = await db
     .insert(schema.csvImports)
     .values({
-      template: template.data,
+      template,
       fileId: saved.file.id,
       uploadedBy: user.id,
       status: "uploaded",
-      columnMapping: autoMap(headers, template.data),
+      columnMapping: autoMap(headers, template),
       totalRows: rows.length,
     })
     .returning({ id: schema.csvImports.id });
@@ -101,7 +121,7 @@ export async function uploadCsv(_prev: ImportResult | null, formData: FormData):
     action: "csv.upload",
     entityType: "csv_import",
     entityId: imp.id,
-    metadata: { rows: rows.length },
+    metadata: { rows: rows.length, template, detected: choice.data === "auto" },
   });
   revalidatePath("/admin/import");
   redirect(`/admin/import/${imp.id}`);
@@ -162,4 +182,103 @@ export async function commitCsv(_prev: ImportResult | null, formData: FormData):
   await enqueue(QUEUES.csvImport, { importId: id.data, actorUserId: user.id });
   revalidatePath(`/admin/import/${id.data}`);
   return { ok: true, message: `File có ${imp.totalRows} dòng: đang nhập ở chế độ nền (worker)` };
+}
+
+// Wrong guess or wrong pick? Switch the import to another template; columns are matched again.
+export async function changeImportTemplate(_prev: ImportResult | null, formData: FormData): Promise<ImportResult> {
+  const user = await admin();
+  if ("ok" in user) return user;
+  const id = z.string().uuid().safeParse(formData.get("id"));
+  const template = z.enum(CSV_TEMPLATES).safeParse(formData.get("template"));
+  if (!id.success || !template.success) return { ok: false, message: "Dữ liệu không hợp lệ" };
+  const denied = (await importAllowed(user, id.data)) ?? templateAllowed(user, template.data);
+  if (denied) return denied;
+  const done = await db
+    .update(schema.csvImports)
+    .set({ template: template.data, columnMapping: null, status: "uploaded", errorRows: 0, successRows: 0 })
+    .where(and(eq(schema.csvImports.id, id.data), inArray(schema.csvImports.status, ["uploaded", "previewed"])))
+    .returning({ id: schema.csvImports.id });
+  if (!done.length) return { ok: false, message: "Lượt này đã nhập xong hoặc đang chạy" };
+  revalidatePath(`/admin/import/${id.data}`);
+  return { ok: true, message: "Đã đổi loại dữ liệu — kiểm tra lại cách ghép cột" };
+}
+
+// "Đọc ảnh lịch": photo / poster / screenshot → AI copies the rows → a normal import DRAFT. Nothing is
+// saved to the calendar here; the admin still checks every row in "Xem trước" and presses "Nhập".
+export async function uploadImage(_prev: ImportResult | null, formData: FormData): Promise<ImportResult> {
+  const user = await admin();
+  if ("ok" in user) return user;
+  const template = z.enum(IMAGE_TEMPLATES as [CsvTemplate, ...CsvTemplate[]]).safeParse(formData.get("template"));
+  if (!template.success) return { ok: false, message: "Chọn loại lịch có trong ảnh" };
+  const file = formData.get("image");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, message: "Chưa chọn ảnh" };
+  if (file.size > IMAGE_MAX_BYTES) return { ok: false, message: "Ảnh lớn hơn 5 MB — chụp gọn lại hoặc giảm cỡ ảnh" };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const mime = detectImageType(bytes);
+  if (!mime) return { ok: false, message: "Chỉ nhận ảnh JPG, PNG hoặc WebP" };
+
+  const gate = await aiGate("image");
+  if (!gate.ok)
+    return {
+      ok: false,
+      message:
+        gate.reason === "off"
+          ? "Đọc ảnh bằng AI đang tắt (Cài đặt AI)"
+          : gate.reason === "budget"
+            ? "AI đã dùng hết ngân sách token tháng này (Cài đặt AI)"
+            : "Chưa cấu hình AI (MODEL_PROVIDER / MODEL_API_KEY trong .env)",
+    };
+
+  const { system, user: prompt } = imagePrompt(template.data, vnNow().dayKey);
+  const started = Date.now();
+  let reply: Awaited<ReturnType<typeof callModel>> = null;
+  let failed = false;
+  try {
+    reply = await callModel(system, prompt, {
+      model: modelFor("image", gate.settings),
+      image: { mime, base64: Buffer.from(bytes).toString("base64") },
+    });
+  } catch {
+    failed = true;
+  }
+  const parsed = reply ? imageRowsToCsv(template.data, reply.text) : null;
+  await db.insert(schema.assistantRequests).values({
+    userId: user.id,
+    feature: "image",
+    provider: env().MODEL_PROVIDER,
+    model: reply?.model ?? modelFor("image", gate.settings) ?? env().MODEL_NAME ?? null,
+    tokensIn: reply?.tokensIn ?? 0,
+    tokensOut: reply?.tokensOut ?? 0,
+    latencyMs: Date.now() - started,
+    outcome: failed || !reply ? "error" : parsed?.ok ? "ai" : "no_rows",
+  });
+  if (reply) await alertBudget(gate.settings).catch(() => undefined);
+  if (failed || !reply || !parsed) return { ok: false, message: "Không gọi được AI, thử lại sau" };
+  if (!parsed.ok) return parsed;
+
+  const base = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || "anh";
+  const saved = await saveCsvUpload(new TextEncoder().encode(parsed.csv), `${base} (đọc từ ảnh).csv`, user.id);
+  if (!saved.ok) return saved;
+  const { headers } = parseCsv(parsed.csv);
+  const [imp] = await db
+    .insert(schema.csvImports)
+    .values({
+      template: template.data,
+      fileId: saved.file.id,
+      uploadedBy: user.id,
+      status: "uploaded",
+      columnMapping: autoMap(headers, template.data),
+      totalRows: parsed.rows,
+    })
+    .returning({ id: schema.csvImports.id });
+  await writeAudit({
+    actorUserId: user.id,
+    action: "csv.upload_image",
+    entityType: "csv_import",
+    entityId: imp.id,
+    metadata: { rows: parsed.rows, template: template.data, tokensIn: reply.tokensIn, tokensOut: reply.tokensOut },
+  });
+  revalidatePath("/admin/import");
+  const note = parsed.notes ? `&ghi_chu=${encodeURIComponent(parsed.notes)}` : "";
+  redirect(`/admin/import/${imp.id}?tu_anh=1${note}`);
 }

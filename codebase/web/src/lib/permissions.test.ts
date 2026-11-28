@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { ACTIONS, can, canRemoveRole, canViewEvent, isRoleKey, ROLE_KEYS, type RoleKey } from "./permissions";
+import {
+  ACTIONS,
+  can,
+  canRemoveRole,
+  canViewEvent,
+  inEventAudience,
+  isRoleKey,
+  ROLE_KEYS,
+  type RoleKey,
+} from "./permissions";
 
 describe("can()", () => {
   it("admin can do every action", () => {
@@ -77,5 +86,30 @@ describe("helpers", () => {
     expect(canRemoveRole({ roleKey: "admin", adminCount: 1 })).toBe(false);
     expect(canRemoveRole({ roleKey: "admin", adminCount: 2 })).toBe(true);
     expect(canRemoveRole({ roleKey: "student", adminCount: 1 })).toBe(true);
+  });
+});
+
+describe("inEventAudience (khoá / level)", () => {
+  const ev = (cohorts: string[], levels: string[] = []) => ({ cohorts, levels });
+  const student = { roles: ["student"] as RoleKey[], cohorts: ["K5"], level: "L3", isAssignee: false };
+  const labCoach = { roles: ["lab_coach"] as RoleKey[], cohorts: ["K6"], level: null, isAssignee: false };
+
+  it("empty lists mean everyone", () => {
+    expect(inEventAudience(ev([]), student)).toBe(true);
+    expect(inEventAudience(ev([]), labCoach)).toBe(true);
+  });
+  it("students see only their khoá and level", () => {
+    expect(inEventAudience(ev(["K5", "K6"]), student)).toBe(true);
+    expect(inEventAudience(ev(["K6"]), student)).toBe(false);
+    expect(inEventAudience(ev(["K5"], ["L3"]), student)).toBe(true);
+    expect(inEventAudience(ev(["K5"], ["L1", "L2"]), student)).toBe(false);
+  });
+  it("staff follow the khoá they work with; level does not limit them", () => {
+    expect(inEventAudience(ev(["K6"], ["L1"]), labCoach)).toBe(true);
+    expect(inEventAudience(ev(["K5"]), labCoach)).toBe(false);
+  });
+  it("admins and assignees always see it", () => {
+    expect(inEventAudience(ev(["K9"]), { ...labCoach, roles: ["admin"] })).toBe(true);
+    expect(inEventAudience(ev(["K9"]), { ...labCoach, isAssignee: true })).toBe(true);
   });
 });

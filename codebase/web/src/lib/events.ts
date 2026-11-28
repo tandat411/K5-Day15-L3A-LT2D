@@ -30,14 +30,37 @@ function inMyCourse(userId: string): SQL {
   );
 }
 
-// Mirror of canViewEvent(): admin/staff all · guest public only · others public + internal + "assigned" they belong to.
+// Mirror of inEventAudience(): khoá / level limits on top of visibility. Assignees always pass.
+function audienceWhere(user: CurrentUser): SQL {
+  const cohorts = user.cohorts.length
+    ? sql`${ev.cohorts} && array[${sql.join(
+        user.cohorts.map((c) => sql`${c}`),
+        sql`, `,
+      )}]::text[]`
+    : sql`false`;
+  const student =
+    user.roles.includes("student") && !user.roles.some((r) => ["lecturer", "mentor", "lab_coach"].includes(r));
+  const level =
+    student && user.level
+      ? sql`(cardinality(${ev.levels}) = 0 or ${user.level} = any(${ev.levels}))`
+      : student
+        ? sql`cardinality(${ev.levels}) = 0`
+        : sql`true`;
+  return or(isAssignee(user.id), and(sql`(cardinality(${ev.cohorts}) = 0 or ${cohorts})`, level))!;
+}
+
+// Mirror of canViewEvent(): admin/staff all · guest public only · others public + internal + "assigned" they belong to,
+// and only events for their khoá / level (see audienceWhere).
 export function visibilityWhere(user: CurrentUser): SQL | undefined {
   if (seesEverything(user)) return undefined;
   if (user.roles.every((r) => r === "guest")) return eq(ev.visibility, "public");
-  return or(
-    eq(ev.visibility, "public"),
-    eq(ev.visibility, "internal"),
-    and(eq(ev.visibility, "assigned"), or(isAssignee(user.id), inMyCourse(user.id))),
+  return and(
+    or(
+      eq(ev.visibility, "public"),
+      eq(ev.visibility, "internal"),
+      and(eq(ev.visibility, "assigned"), or(isAssignee(user.id), inMyCourse(user.id))),
+    ),
+    audienceWhere(user),
   );
 }
 
@@ -158,6 +181,9 @@ export async function getEvent(user: CurrentUser, id: string) {
       locationId: ev.locationId,
       courseName: schema.courses.name,
       locationName: schema.locations.name,
+      signupSlots: ev.signupSlots,
+      cohorts: ev.cohorts,
+      levels: ev.levels,
     })
     .from(ev)
     .innerJoin(schema.eventTypes, eq(ev.eventTypeId, schema.eventTypes.id))
@@ -173,6 +199,8 @@ export async function getEvent(user: CurrentUser, id: string) {
       name: schema.users.name,
       image: schema.users.image,
       role: schema.eventAssignees.roleInEvent,
+      status: schema.eventAssignees.status,
+      note: schema.eventAssignees.note,
     })
     .from(schema.eventAssignees)
     .innerJoin(schema.users, eq(schema.eventAssignees.userId, schema.users.id))

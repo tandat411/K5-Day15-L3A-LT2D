@@ -1,24 +1,31 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { z } from "zod";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { FIELD_LABEL, IMPORT_STATUS_LABEL as STATUS_LABEL, isUserTemplate, TEMPLATE_SPEC } from "@/lib/csv-import";
+import {
+  CSV_TEMPLATES,
+  FIELD_LABEL,
+  IMPORT_STATUS_LABEL as STATUS_LABEL,
+  isUserTemplate,
+  TEMPLATE_SPEC,
+} from "@/lib/csv-import";
 import { analyzeImport, importErrors, loadImport } from "@/lib/csv-import-run";
 import { formatVnRange } from "@/lib/datetime";
 import { can } from "@/lib/permissions";
 import { roleLabel } from "@/lib/role-labels";
 import { requirePagePermission } from "@/lib/session";
-import { AutoRefresh, CommitButton, MappingForm } from "../import-forms";
+import { AutoRefresh, CommitButton, MappingForm, TemplateSwitch } from "../import-forms";
+import { CrumbLabel } from "@/components/breadcrumbs";
 
 export const metadata: Metadata = { title: "Lượt import" };
 
-export default async function ImportDetailPage({ params }: PageProps<"/admin/import/[id]">) {
+export default async function ImportDetailPage({ params, searchParams }: PageProps<"/admin/import/[id]">) {
   const user = await requirePagePermission("csv:import");
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success) notFound();
@@ -34,18 +41,32 @@ export default async function ImportDetailPage({ params }: PageProps<"/admin/imp
   // Live preview (read-only) while the admin is still mapping / checking.
   const analysis = !done && !running ? await analyzeImport(id) : null;
   const savedErrors = done ? await importErrors(id) : [];
+  const sp = await searchParams;
+  const fromImage = sp.tu_anh === "1" || /\(đọc từ ảnh\)\.csv$/.test(file?.originalName ?? "");
+  const aiNote = typeof sp.ghi_chu === "string" ? sp.ghi_chu.slice(0, 500) : "";
 
   return (
     <div className="space-y-6">
-      <Link href="/admin/import" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-        <ArrowLeft /> Các lượt import
-      </Link>
+      <CrumbLabel segment={id} label={file?.originalName ?? "Lượt nhập"} />
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-primary text-xl font-semibold">{file?.originalName}</h1>
         <Badge variant="secondary">{spec.label}</Badge>
         <Badge variant={imp.status === "failed" ? "destructive" : "outline"}>{STATUS_LABEL[imp.status]}</Badge>
       </div>
       <AutoRefresh active={running} />
+      {fromImage && !done && (
+        <Alert>
+          <AlertDescription>
+            Bản nháp do AI đọc từ ảnh — so từng dòng với ảnh gốc (ngày, giờ, phòng) trước khi bấm Nhập. Sai thì tải CSV
+            về sửa rồi tải lên lại.
+            {aiNote && (
+              <span className="mt-1 block">
+                <b>AI ghi chú:</b> {aiNote}
+              </span>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
 
       {done && (
         <Card>
@@ -91,7 +112,15 @@ export default async function ImportDetailPage({ params }: PageProps<"/admin/imp
             <CardHeader>
               <CardTitle className="text-base">② Ghép cột</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
+              {/* Detected (or picked) the wrong kind of data? Switch here; columns are matched again. */}
+              <TemplateSwitch
+                id={id}
+                current={imp.template}
+                templates={CSV_TEMPLATES.filter((t) => !isUserTemplate(t) || can(user.roles, "role:assign")).map(
+                  (t) => ({ key: t, label: TEMPLATE_SPEC[t].label }),
+                )}
+              />
               <MappingForm
                 id={id}
                 headers={analysis.headers}

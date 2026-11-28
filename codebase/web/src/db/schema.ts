@@ -47,6 +47,21 @@ export const users = pgTable(
   (t) => [index("users_cohort_level_idx").on(t.cohort, t.level)],
 );
 
+// Which khoá a coach / lab coach / mentor works with (a student's own khoá is users.cohort).
+// Staff see and get assigned the events of these khoá; one person can be in several.
+export const staffCohorts = pgTable(
+  "staff_cohorts",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    cohort: text("cohort").notNull(), // "K5" (upper case, same as users.cohort)
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("staff_cohorts_uq").on(t.userId, t.cohort), index("staff_cohorts_cohort_idx").on(t.cohort)],
+);
+
 export const sessions = pgTable(
   "sessions",
   {
@@ -203,6 +218,17 @@ export const events = pgTable(
     source: eventSource("source").notNull().default("manual"),
     externalId: text("external_id"), // id in Outlook / Google / Discord, for idempotent sync
     importKey: text("import_key"), // stable key from CSV rows, for idempotent re-import
+    // Shift sign-up: null = admin assigns people; N = up to N coaches / mentors may sign up themselves.
+    signupSlots: integer("signup_slots"),
+    // Who it is for (workshops, mentor duty, office hours are per khoá, not per class). Empty = everyone.
+    cohorts: text("cohorts")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`), // khoá, e.g. {K5,K6}
+    levels: text("levels")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`), // students only, e.g. {L3}
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     ...timestamps,
     deletedAt: deletedAt(),
@@ -218,6 +244,9 @@ export const events = pgTable(
 
 export const assigneeRole = pgEnum("assignee_role", ["owner", "instructor", "mentor", "lab_coach", "attendee"]);
 
+// Admin assigns (pending) → the person accepts or declines with a reason. Self sign-ups start accepted.
+export const assignmentStatus = pgEnum("assignment_status", ["pending", "accepted", "declined"]);
+
 export const eventAssignees = pgTable(
   "event_assignees",
   {
@@ -229,6 +258,10 @@ export const eventAssignees = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     roleInEvent: assigneeRole("role_in_event").notNull(),
+    status: assignmentStatus("status").notNull().default("pending"),
+    selfSignup: boolean("self_signup").notNull().default(false),
+    note: text("note"), // reason when declining
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
@@ -459,6 +492,150 @@ export const notificationDeliveries = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Schedule assistant ("Hỏi lịch"): class announcements the AI reads, one row per question
+// (cost / rate limit, no question text), and drafts for admin when official sources disagree.
+// ---------------------------------------------------------------------------
+export const announcementChannel = pgEnum("announcement_channel", ["discord", "phoenix", "email", "zalo", "other"]);
+
+export const announcements = pgTable(
+  "announcements",
+  {
+    id: id(),
+    channel: announcementChannel("channel").notNull(),
+    official: boolean("official").notNull().default(true), // false = a student's message, never a source
+    author: text("author").notNull(),
+    postedAt: timestamp("posted_at", { withTimezone: true }).notNull(),
+    courseId: uuid("course_id").references(() => courses.id, { onDelete: "cascade" }), // null = every class
+    cohorts: text("cohorts")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`), // khoá; empty = every khoá
+    content: text("content").notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+    deletedAt: deletedAt(),
+  },
+  (t) => [index("announcements_posted_idx").on(t.postedAt), index("announcements_course_idx").on(t.courseId)],
+);
+
+export const assistantRequests = pgTable(
+  "assistant_requests",
+  {
+    id: id(),
+    // who asked / pressed the button; null = the system (e.g. AI notes for a lesson from the gateway)
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    targetUserId: uuid("target_user_id").references(() => users.id, { onDelete: "set null" }), // whose schedule
+    provider: text("provider").notNull(), // gemini | openai | anthropic | fake
+    model: text("model"),
+    tokensIn: integer("tokens_in").notNull().default(0), // from the API usage block, never estimated
+    tokensOut: integer("tokens_out").notNull().default(0),
+    latencyMs: integer("latency_ms").notNull().default(0),
+    feature: text("feature").notNull().default("ask"), // ask (Hỏi lịch) | image (đọc ảnh lịch khi nhập)
+    outcome: text("outcome").notNull(), // ai | fallback_* | off | budget | fake (image: ai | no_rows | error)
+    violations: jsonb("violations").$type<string[]>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("assistant_requests_user_time_idx").on(t.userId, t.createdAt)],
+);
+
+// System settings an admin changes in the app (one row per area, e.g. "ai"). Secrets never go here:
+// API keys stay in .env.
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const escalationStatus = pgEnum("escalation_status", ["pending", "resolved", "dismissed"]);
+
+export const assistantEscalations = pgTable(
+  "assistant_escalations",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }), // the student who asked
+    eventId: uuid("event_id").references(() => events.id, { onDelete: "set null" }),
+    reason: text("reason").notNull(),
+    draft: text("draft").notNull(), // AI/code-written draft, NOT sent anywhere until an admin acts
+    status: escalationStatus("status").notNull().default("pending"),
+    resolution: text("resolution"),
+    resolvedBy: uuid("resolved_by").references(() => users.id, { onDelete: "set null" }),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("assistant_escalations_status_idx").on(t.status, t.createdAt)],
+);
+
+// ---------------------------------------------------------------------------
+// Notices: admin → users (info, "please register" with an external form link, schedule change).
+// Shown only to the audience, only between startsAt and endsAt. Forms themselves live elsewhere;
+// users mark "đã đăng ký xong" themselves, which stops their reminders.
+// ---------------------------------------------------------------------------
+export const noticeKind = pgEnum("notice_kind", ["info", "registration", "schedule_change"]);
+export const noticeImportance = pgEnum("notice_importance", ["normal", "important", "urgent"]);
+export type Audience = { cohorts: string[]; levels: string[]; courseIds: string[]; roles: string[] }; // empty = everyone
+
+export const notices = pgTable(
+  "notices",
+  {
+    id: id(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    kind: noticeKind("kind").notNull().default("info"),
+    importance: noticeImportance("importance").notNull().default("normal"),
+    linkUrl: text("link_url"), // external form (https only)
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    audience: jsonb("audience").$type<Audience>().notNull(),
+    pinned: boolean("pinned").notNull().default(false),
+    push: boolean("push").notNull().default(true),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+    deletedAt: deletedAt(),
+  },
+  (t) => [index("notices_window_idx").on(t.startsAt, t.endsAt)],
+);
+
+export const noticeReceipts = pgTable(
+  "notice_receipts",
+  {
+    id: id(),
+    noticeId: uuid("notice_id")
+      .notNull()
+      .references(() => notices.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    seenAt: timestamp("seen_at", { withTimezone: true }),
+    doneAt: timestamp("done_at", { withTimezone: true }), // "Tôi đã đăng ký xong"
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("notice_receipts_uq").on(t.noticeId, t.userId)],
+);
+
+// Every push goes through this outbox: quiet hours (23:00–07:00) shift sendAfter, the dedupe key
+// stops repeats, and the worker merges several due messages for one person into a digest.
+export const notificationOutbox = pgTable(
+  "notification_outbox",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    url: text("url").notNull(),
+    dedupeKey: text("dedupe_key").notNull().unique(),
+    sendAfter: timestamp("send_after", { withTimezone: true }).notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("notification_outbox_due_idx").on(t.sentAt, t.sendAfter)],
+);
+
+// ---------------------------------------------------------------------------
 // Audit log (append-only from the app's point of view)
 // ---------------------------------------------------------------------------
 export const auditLogs = pgTable(
@@ -474,4 +651,58 @@ export const auditLogs = pgTable(
     ...timestamps,
   },
   (t) => [index("audit_logs_created_idx").on(t.createdAt), index("audit_logs_actor_idx").on(t.actorUserId)],
+);
+
+// ---------------------------------------------------------------------------
+// Pre-class lessons ("Học trước"): pushed in through the gateway (/api/integrations/preclass/webhook,
+// e.g. from preclass-online.com via Make / Zapier / Apps Script) or pasted by an admin / coach.
+// Each lesson becomes a "preclass" calendar event for its khoá and gets AI key points + YouTube searches.
+// ---------------------------------------------------------------------------
+export const lessonSource = pgEnum("lesson_source", ["preclass", "manual"]);
+export const lessonAiStatus = pgEnum("lesson_ai_status", ["pending", "done", "failed", "off"]);
+
+export type LessonSearch = { query: string; why: string };
+
+export const lessons = pgTable(
+  "lessons",
+  {
+    id: id(),
+    source: lessonSource("source").notNull(),
+    externalId: text("external_id").notNull(), // id in the source system (manual: generated)
+    title: text("title").notNull(),
+    url: text("url"), // https link to the lesson in the source system
+    content: text("content"), // plain text from the source / pasted (AI input), ≤ 20k chars
+    contentHash: text("content_hash").notNull(), // title + url + content + dates → "updated" detection
+    cohorts: text("cohorts")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`), // khoá; empty = every khoá
+    levels: text("levels")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    availableAt: timestamp("available_at", { withTimezone: true }).notNull(),
+    // When the pre-class study is scheduled (shown on the calendar). Not a deadline. Null = only the notice
+    // date (availableAt) is known.
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    eventId: uuid("event_id").references(() => events.id, { onDelete: "set null" }),
+    version: integer("version").notNull().default(1), // +1 each time the source changes the lesson
+    // AI part (shown to students labelled "AI gợi ý"; admins can hide it or run it again)
+    aiStatus: lessonAiStatus("ai_status").notNull().default("pending"),
+    aiSummary: text("ai_summary"),
+    aiKeywords: jsonb("ai_keywords").$type<string[]>(),
+    aiSearches: jsonb("ai_searches").$type<LessonSearch[]>(),
+    aiModel: text("ai_model"),
+    aiAt: timestamp("ai_at", { withTimezone: true }),
+    aiHidden: boolean("ai_hidden").notNull().default(false),
+    aiReports: integer("ai_reports").notNull().default(0), // "báo nội dung AI sai" clicks
+    hidden: boolean("hidden").notNull().default(false),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("lessons_source_external_uq").on(t.source, t.externalId),
+    index("lessons_available_idx").on(t.availableAt),
+  ],
 );

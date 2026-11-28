@@ -2,13 +2,13 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, ScanText } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { commitCsv, previewCsv, uploadCsv, type ImportResult } from "./actions";
+import { changeImportTemplate, commitCsv, previewCsv, uploadCsv, uploadImage, type ImportResult } from "./actions";
 
 const selectClass = "border-input bg-background h-8 w-full rounded-lg border px-2 text-sm";
 
@@ -26,7 +26,7 @@ function useSubmit(action: (p: ImportResult | null, f: FormData) => Promise<Impo
 
 export function UploadForm({
   templates,
-  defaultTemplate = "class_schedule",
+  defaultTemplate = "auto",
 }: {
   templates: { key: string; label: string }[];
   defaultTemplate?: string;
@@ -43,6 +43,7 @@ export function UploadForm({
       <div className="space-y-1">
         <Label htmlFor="template">Loại dữ liệu</Label>
         <select id="template" name="template" className={selectClass} defaultValue={defaultTemplate}>
+          <option value="auto">✨ Tự nhận diện theo tên cột</option>
           {templates.map((t) => (
             <option key={t.key} value={t.key}>
               {t.label}
@@ -62,6 +63,46 @@ export function UploadForm({
       </div>
       <Button type="submit" disabled={pending}>
         {pending && <Loader2 className="animate-spin" />} Tải lên
+      </Button>
+      {result && !result.ok && (
+        <Alert variant="destructive" className="sm:col-span-3">
+          <AlertDescription>{result.message}</AlertDescription>
+        </Alert>
+      )}
+    </form>
+  );
+}
+
+// Photo / poster / screenshot → AI reads the rows → the same draft + preview as a file upload.
+export function ImageForm({ templates }: { templates: { key: string; label: string }[] }) {
+  const { pending, result, submit } = useSubmit(uploadImage);
+  return (
+    <form
+      className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit(new FormData(e.currentTarget));
+      }}
+    >
+      <div className="space-y-1">
+        <Label htmlFor="image-template">Trong ảnh là</Label>
+        <select id="image-template" name="template" className={selectClass} required defaultValue="">
+          <option value="" disabled>
+            Chọn loại lịch…
+          </option>
+          {templates.map((t) => (
+            <option key={t.key} value={t.key}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="image">Ảnh JPG / PNG / WebP, ≤ 5 MB</Label>
+        <Input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" required />
+      </div>
+      <Button type="submit" variant="outline" disabled={pending}>
+        {pending ? <Loader2 className="animate-spin" /> : <ScanText />} {pending ? "AI đang đọc…" : "Đọc ảnh"}
       </Button>
       {result && !result.ok && (
         <Alert variant="destructive" className="sm:col-span-3">
@@ -148,4 +189,34 @@ export function AutoRefresh({ active }: { active: boolean }) {
       <Loader2 className="size-4 animate-spin" /> Đang nhập ở chế độ nền…
     </p>
   ) : null;
+}
+
+// Detail page: switch the import to another template if the guess (or the pick) was wrong.
+export function TemplateSwitch(props: { id: string; current: string; templates: { key: string; label: string }[] }) {
+  const { pending, result, submit } = useSubmit(changeImportTemplate);
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit(new FormData(e.currentTarget));
+      }}
+    >
+      <input type="hidden" name="id" value={props.id} />
+      <label htmlFor="switch-template" className="text-muted-foreground">
+        Loại dữ liệu:
+      </label>
+      <select id="switch-template" name="template" defaultValue={props.current} className={`${selectClass} w-auto`}>
+        {props.templates.map((t) => (
+          <option key={t.key} value={t.key}>
+            {t.label}
+          </option>
+        ))}
+      </select>
+      <Button type="submit" size="sm" variant="outline" disabled={pending}>
+        {pending && <Loader2 className="animate-spin" />} Đổi
+      </Button>
+      {result && !result.ok && <span className="text-destructive text-xs">{result.message}</span>}
+    </form>
+  );
 }

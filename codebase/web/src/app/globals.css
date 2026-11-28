@@ -1,4 +1,6 @@
-@import "tailwindcss";
+/* Scan only src/ for class names. Scanning the whole project made Turbopack rebuild CSS whenever
+   Next wrote its dev logs to .next/dev/logs, which sent the browser into an endless reload loop. */
+@import "tailwindcss" source("../");
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
@@ -89,6 +91,17 @@
   }
   html {
     @apply font-sans;
+  }
+  /* Mobile first: grid items may shrink below their content (long titles truncate instead of widening
+     the page). Utilities such as min-w-56 still win (utilities layer). */
+  .grid > * {
+    min-width: 0;
+  }
+  /* Safety net: never let the page scroll sideways on a phone. "clip" (not "hidden") keeps
+     position: sticky working. */
+  html,
+  body {
+    overflow-x: clip;
   }
 }
 
