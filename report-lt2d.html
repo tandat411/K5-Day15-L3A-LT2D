@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Báo cáo Hackathon · Nhóm LT2D · AI20K K5</title>
+<meta name="description" content="Trợ lý lịch học cá nhân – gom thời khoá biểu và thông báo nhiều nguồn · Nhóm LT2D · Mini Hackathon AI20K Khoá 5">
+<meta name="theme-color" content="#C8102E">
+<style>
+/* ── RESET & BASE ──────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --red:#C8102E;--yellow:#FFD700;--green:#00C47D;--blue:#1E90FF;
+  --bg:#0d0d0d;--surface:#181818;--surface2:#222;--border:#333;
+  --text:#F0F0F0;--muted:#888;--small:#666;
+  --font:"Segoe UI",system-ui,sans-serif;
+  --mono:"Consolas","Courier New",monospace;
+  --radius:4px;--gap:1rem;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.6}
+
+/* ── PIXEL ART HELPERS ─────────────────────────────────────────── */
+.px{image-rendering:pixelated;image-rendering:crisp-edges}
+
+/* ── LAYOUT ────────────────────────────────────────────────────── */
+.container{max-width:900px;margin:0 auto;padding:0 1.25rem}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--gap)}
+@media(max-width:640px){.grid-2,.grid-3{grid-template-columns:1fr}}
+
+/* ── HEADER / HUD ──────────────────────────────────────────────── */
+.hud{position:sticky;top:0;z-index:100;background:#111;border-bottom:2px solid var(--red);display:flex;align-items:center;gap:.75rem;padding:.5rem 1.25rem}
+.hud-logo{display:flex;align-items:center;gap:.4rem;font-weight:700;color:var(--text);text-decoration:none;letter-spacing:.05em}
+.hud-logo b{color:var(--red)}
+.hud-nav{display:flex;gap:.5rem;margin-left:auto}
+.hud-nav a{color:var(--muted);text-decoration:none;font-size:.85rem;padding:.25rem .5rem;border-radius:var(--radius);transition:color .15s}
+.hud-nav a:hover{color:var(--text)}
+.badge-red{background:var(--red);color:#fff;font-size:.7rem;font-weight:700;padding:.15rem .4rem;border-radius:2px;letter-spacing:.05em}
+
+/* ── HERO ──────────────────────────────────────────────────────── */
+.hero{background:linear-gradient(135deg,#1a0005 0%,#0d0d0d 60%,#001a0d 100%);border-bottom:1px solid var(--border);padding:3rem 1.25rem 2.5rem}
+.hero-inner{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:1rem}
+.hero-tags{display:flex;gap:.5rem;flex-wrap:wrap}
+.tag{font-size:.72rem;font-weight:700;padding:.2rem .55rem;border-radius:2px;letter-spacing:.06em;text-transform:uppercase}
+.tag-red{background:rgba(200,16,46,.2);color:#ff6680;border:1px solid rgba(200,16,46,.4)}
+.tag-yellow{background:rgba(255,215,0,.12);color:#ffe066;border:1px solid rgba(255,215,0,.3)}
+.tag-green{background:rgba(0,196,125,.12);color:#5dffc2;border:1px solid rgba(0,196,125,.3)}
+.tag-blue{background:rgba(30,144,255,.12);color:#70b8ff;border:1px solid rgba(30,144,255,.3)}
+.hero h1{font-size:clamp(1.5rem,4vw,2.4rem);line-height:1.2;font-weight:800}
+.hero h1 span{color:var(--yellow)}
+.hero-sub{color:var(--muted);font-size:1rem;max-width:60ch}
+.hero-meta{display:flex;gap:1.5rem;flex-wrap:wrap;padding-top:.5rem}
+.meta-item{display:flex;flex-direction:column;gap:.1rem}
+.meta-label{font-size:.7rem;color:var(--small);text-transform:uppercase;letter-spacing:.08em}
+.meta-value{font-size:.9rem;font-weight:600;color:var(--text)}
+
+/* ── SECTIONS ──────────────────────────────────────────────────── */
+.section{padding:2rem 0}
+.section+.section{border-top:1px solid var(--border)}
+.section-title{font-size:1.1rem;font-weight:700;color:var(--yellow);letter-spacing:.04em;margin-bottom:1rem;display:flex;align-items:center;gap:.5rem}
+.section-title::before{content:"";display:inline-block;width:3px;height:1em;background:var(--red);border-radius:1px}
+
+/* ── CARDS ─────────────────────────────────────────────────────── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.1rem}
+.card-title{font-size:.8rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:.6rem}
+
+/* ── STAT ROW ──────────────────────────────────────────────────── */
+.stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.75rem}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:.9rem 1rem}
+.stat-num{font-size:2rem;font-weight:800;line-height:1;color:var(--yellow)}
+.stat-num.green{color:var(--green)}
+.stat-num.blue{color:var(--blue)}
+.stat-num.red{color:#ff6680}
+.stat-label{font-size:.75rem;color:var(--muted);margin-top:.3rem}
+
+/* ── TIMELINE ──────────────────────────────────────────────────── */
+.tl{list-style:none;position:relative;padding-left:1.5rem}
+.tl::before{content:"";position:absolute;left:.5rem;top:.5rem;bottom:.5rem;width:2px;background:var(--border)}
+.tl-item{position:relative;padding:.5rem 0 .5rem .75rem;font-size:.88rem}
+.tl-item::before{content:"";position:absolute;left:-.85rem;top:.75rem;width:8px;height:8px;border-radius:1px;background:var(--border);transform:rotate(45deg)}
+.tl-item.done::before{background:var(--green)}
+.tl-item.active::before{background:var(--yellow)}
+.tl-item b{color:var(--text)}
+.tl-item small{color:var(--muted);display:block}
+
+/* ── FLOW DIAGRAM ──────────────────────────────────────────────── */
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;font-size:.8rem}
+.flow-node{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:.35rem .7rem;white-space:nowrap}
+.flow-node.actor{border-color:var(--blue);color:var(--blue)}
+.flow-node.ai{border-color:var(--yellow);color:var(--yellow)}
+.flow-node.guard{border-color:var(--red);color:#ff6680}
+.flow-node.ok{border-color:var(--green);color:var(--green)}
+.flow-arrow{color:var(--muted);font-size:.7rem}
+
+/* ── LABEL PILLS ───────────────────────────────────────────────── */
+.label-row{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem}
+.pill{font-size:.75rem;font-weight:600;padding:.2rem .55rem;border-radius:2px;letter-spacing:.04em}
+.pill-confirmed{background:rgba(0,196,125,.15);color:#5dffc2;border:1px solid rgba(0,196,125,.4)}
+.pill-changed{background:rgba(255,215,0,.15);color:#ffe066;border:1px solid rgba(255,215,0,.4)}
+.pill-conflict{background:rgba(255,100,128,.15);color:#ff9db0;border:1px solid rgba(255,100,128,.4)}
+.pill-missing{background:rgba(136,136,136,.15);color:#aaa;border:1px solid #444}
+
+/* ── TABLE ─────────────────────────────────────────────────────── */
+table{width:100%;border-collapse:collapse;font-size:.82rem}
+th{background:var(--surface2);color:var(--muted);font-weight:600;text-align:left;padding:.5rem .75rem;text-transform:uppercase;font-size:.7rem;letter-spacing:.06em}
+td{padding:.5rem .75rem;border-top:1px solid var(--border)}
+tr:hover td{background:rgba(255,255,255,.02)}
+
+/* ── BENCHMARK ──────────────────────────────────────────────────── */
+.bench-bar-wrap{background:var(--surface2);border-radius:2px;height:14px;overflow:hidden}
+.bench-bar{height:100%;border-radius:2px;transition:width .4s ease}
+.bench-pass{background:var(--green)}
+.bench-fail{background:var(--red)}
+
+/* ── QUOTE / EVIDENCE ───────────────────────────────────────────── */
+blockquote{border-left:3px solid var(--red);padding:.5rem 1rem;background:var(--surface);border-radius:0 var(--radius) var(--radius) 0;font-style:italic;color:var(--muted);font-size:.88rem}
+.evidence-tag{font-size:.68rem;font-weight:700;padding:.1rem .35rem;border-radius:2px;vertical-align:middle;margin-left:.3rem}
+.e-data{background:rgba(30,144,255,.2);color:#70b8ff}
+.e-nhom{background:rgba(255,215,0,.15);color:#ffe066}
+.e-chua{background:rgba(136,136,136,.2);color:#aaa}
+
+/* ── MEMBERS ────────────────────────────────────────────────────── */
+.members{display:flex;gap:.75rem;flex-wrap:wrap}
+.member{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:.75rem 1rem;display:flex;align-items:center;gap:.7rem;min-width:200px}
+.member-avatar{width:36px;height:36px;border-radius:2px;display:grid;place-items:center;font-size:1.2rem;background:var(--surface2)}
+.member-name{font-weight:600;font-size:.88rem}
+.member-role{font-size:.72rem;color:var(--muted)}
+.crown{color:var(--yellow)}
+
+/* ── SPEC SECTION ───────────────────────────────────────────────── */
+.spec-row{display:grid;grid-template-columns:auto 1fr;gap:.4rem .75rem;align-items:start;font-size:.85rem}
+.spec-key{color:var(--muted);white-space:nowrap;padding-top:.05rem}
+.spec-val{color:var(--text)}
+
+/* ── FOOTER ─────────────────────────────────────────────────────── */
+footer{border-top:1px solid var(--border);padding:1.5rem 1.25rem;text-align:center;color:var(--small);font-size:.8rem}
+
+/* ── SCROLLBAR ──────────────────────────────────────────────────── */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- HUD -->
+<header class="hud">
+  <a class="hud-logo" href="#top">
+    <svg width="20" height="20" viewBox="0 0 8 8" class="px" fill="var(--yellow)">
+      <rect x="3" y="0" width="2" height="2"/><rect x="2" y="1" width="1" height="1"/>
+      <rect x="5" y="1" width="1" height="1"/><rect x="1" y="2" width="6" height="2"/>
+      <rect x="0" y="3" width="1" height="3"/><rect x="7" y="3" width="1" height="3"/>
+      <rect x="2" y="6" width="4" height="2"/>
+    </svg>
+    <span>AI20K <b>HACK</b></span>
+  </a>
+  <span class="badge-red">K5 · L3 · LT2D</span>
+  <nav class="hud-nav">
+    <a href="#problem">Vấn đề</a>
+    <a href="#solution">Giải pháp</a>
+    <a href="#eval">Đánh giá</a>
+    <a href="#team">Nhóm</a>
+  </nav>
+</header>
+
+<!-- HERO -->
+<section class="hero" id="top">
+  <div class="hero-inner">
+    <div class="hero-tags">
+      <span class="tag tag-red">Track A · A5 Vận hành đào tạo</span>
+      <span class="tag tag-yellow">Lát cắt: lịch học cá nhân</span>
+      <span class="tag tag-green">Lượt 1: 30/30 ✓</span>
+      <span class="tag tag-blue">PWA + Push notification</span>
+    </div>
+    <h1>Trợ lý lịch học cá nhân:<br><span>Gom thời khoá biểu &amp; thông báo nhiều nguồn</span></h1>
+    <p class="hero-sub">Học viên L3A &amp; L3B tự ghép 4–5 nguồn mỗi tối để biết mai học gì, ở đâu, link nào. Nhóm LT2D xây trợ lý AI đối chiếu tất cả, gán nhãn từng buổi và chuyển admin khi nguồn mâu thuẫn.</p>
+    <div class="hero-meta">
+      <div class="meta-item">
+        <span class="meta-label">Nhóm</span>
+        <span class="meta-value">LT2D · Phòng __ · Zone __</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Hackathon</span>
+        <span class="meta-value">Mini Hackathon AI20K · K5 L3</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Thời gian</span>
+        <span class="meta-value">27–28/11/2026</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Checkpoint hiện tại</span>
+        <span class="meta-value">CP4 · 14:30 Thứ Bảy</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MAIN -->
+<main class="container">
+
+  <!-- §0–1 PROBLEM -->
+  <section class="section" id="problem">
+    <h2 class="section-title">Vấn đề &amp; bằng chứng</h2>
+
+    <div class="grid-2" style="margin-bottom:1rem">
+      <div class="card">
+        <div class="card-title">Luồng hiện tại <span class="evidence-tag e-nhom">nhóm kể</span></div>
+        <ol class="tl">
+          <li class="tl-item done"><b>Email BTC</b> → file HTML thời khoá biểu, nhập mã SV để xem phòng <span class="evidence-tag e-data">data_that</span></li>
+          <li class="tl-item done"><b>Phoenix + Discord</b> → office hour, workshop, link online (không có trong TKB) <span class="evidence-tag e-data">data_that</span></li>
+          <li class="tl-item done"><b>Discord / email</b> → thông báo đổi lịch, đổi phòng (lab coach cũng không được báo) <span class="evidence-tag e-data">data_that</span></li>
+          <li class="tl-item done"><b>Zalo nhóm</b> → bài pre-class mới, khoảng 22h <span class="evidence-tag e-nhom">nhóm kể</span></li>
+          <li class="tl-item active"><b>Học viên tự ghép</b> 4–5 nguồn mỗi tối <span class="evidence-tag e-nhom">nhóm kể</span></li>
+        </ol>
+      </div>
+      <div class="card">
+        <div class="card-title">Độ phức tạp đo được <span class="evidence-tag e-data">data_that</span></div>
+        <div class="stat-row" style="grid-template-columns:1fr 1fr;margin-bottom:.75rem">
+          <div class="stat"><div class="stat-num">1.083</div><div class="stat-label">học viên, 4 lớp</div></div>
+          <div class="stat"><div class="stat-num">100%</div><div class="stat-label">xếp ≥3 phòng khác nhau</div></div>
+          <div class="stat"><div class="stat-num">3–7</div><div class="stat-label">phòng / buổi lab</div></div>
+          <div class="stat"><div class="stat-num">42</div><div class="stat-label">mục lịch ngoài khung giờ chuẩn</div></div>
+        </div>
+        <p style="font-size:.8rem;color:var(--muted)">Đây là bằng chứng về <strong style="color:var(--text)">độ phức tạp</strong>, chưa phải pain. Pain nằm ở thông báo thay đổi và link bị rải rác.</p>
+      </div>
+    </div>
+
+    <!-- Pain statement -->
+    <blockquote style="margin-bottom:1rem">
+      "BTC sẽ thông báo qua email hoặc nhóm Discord nếu có điều chỉnh lịch học hoặc phòng học."
+      <span class="evidence-tag e-data">data_that · trích nguyên văn từ trang TKB</span>
+    </blockquote>
+
+    <!-- Survey results -->
+    <div class="card" style="margin-bottom:1rem">
+      <div class="card-title">Khảo sát đợt 1 · n = 11 học viên L3A · 27/11, 18:40–19:15</div>
+      <div class="stat-row" style="margin-bottom:1rem">
+        <div class="stat"><div class="stat-num green">9/11</div><div class="stat-label">lỡ hoặc nhầm ≥1 lần trong 2 tuần (tối thiểu 21 lần)</div></div>
+        <div class="stat"><div class="stat-num red">5/11</div><div class="stat-label">biết tin đổi lịch dưới 1 giờ trước hoặc sau khi buổi bắt đầu</div></div>
+        <div class="stat"><div class="stat-num">7/11</div><div class="stat-label">biết tin đổi qua nhóm chat / hỏi bạn</div></div>
+        <div class="stat"><div class="stat-num blue">10/11</div><div class="stat-label">xem từ ≥2 nơi (tính cả 5 loại tin)</div></div>
+      </div>
+      <p style="font-size:.78rem;color:var(--muted)">⚠ Chưa đạt ngưỡng nguồn khảo sát (11/20). Chưa có L3B và lab coach. Cần thêm ≥9 phiếu và phỏng vấn ≥3 học viên + 1–2 lab coach.</p>
+    </div>
+
+    <!-- Impact estimate -->
+    <div class="card">
+      <div class="card-title">Ước tính impact <span class="evidence-tag e-nhom">tự ước tính từ mẫu 11 người</span></div>
+      <div class="spec-row">
+        <span class="spec-key">Đơn vị đo:</span><span class="spec-val">số lần lỡ hoặc nhầm buổi (không dùng số phút)</span>
+        <span class="spec-key">Phép tính:</span><span class="spec-val">700 học viên × ~3,8 lần/người/tháng ≈ <strong style="color:var(--yellow)">2.670 lần/tháng</strong></span>
+        <span class="spec-key">Nguồn 700:</span><span class="spec-val">guide 4.2 · lớp L3</span>
+        <span class="spec-key">Nguồn 3,8:</span><span class="spec-val">21 sự cố / 11 người / 2 tuần × 2 ≈ 3,8 (cận dưới, nhóm "2–3 lần" tính là 2)</span>
+        <span class="spec-key">Cảnh báo:</span><span class="spec-val" style="color:var(--muted)">ngoại suy từ 11 người, chỉ dùng để so thứ bậc, cần ≥20 phiếu để cập nhật</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- §3–4 SOLUTION -->
+  <section class="section" id="solution">
+    <h2 class="section-title">Giải pháp &amp; thiết kế</h2>
+
+    <!-- One-sentence cut -->
+    <div class="card" style="margin-bottom:1rem;border-color:rgba(255,215,0,.3)">
+      <div class="card-title">Lát cắt một câu</div>
+      <p style="font-size:1rem;line-height:1.7">
+        <strong>Học viên L3A hoặc L3B</strong> nhập mã học viên và hỏi lịch một buổi sắp tới. AI đối chiếu thời khoá biểu với các thông báo đã dán hoặc xuất từ Outlook, Gmail, Discord, Phoenix, quyết định thông tin nào mới nhất và đáng tin, rồi gán cho từng buổi một trong <strong>bốn nhãn</strong>.
+      </p>
+      <div class="label-row" style="margin-top:.75rem">
+        <span class="pill pill-confirmed">✅ Đã chốt</span>
+        <span class="pill pill-changed">🔄 Có thay đổi</span>
+        <span class="pill pill-conflict">⚠️ Lệch nguồn</span>
+        <span class="pill pill-missing">❓ Chưa có thông tin</span>
+      </div>
+    </div>
+
+    <!-- Flow -->
+    <div class="card" style="margin-bottom:1rem">
+      <div class="card-title">Luồng xử lý</div>
+      <div class="flow" style="margin-bottom:.75rem">
+        <div class="flow-node actor">👤 Học viên<br><small>mã HV + câu hỏi</small></div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-node guard">Code:<br>kiểm mã HV</div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-node">tim_lich<br><small>buổi + phòng cá nhân</small></div>
+        <span class="flow-arrow">+</span>
+        <div class="flow-node">tim_thong_bao<br><small>thông báo lớp + ngày</small></div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-node ai">🤖 AI<br><small>gán nhãn → JSON + nguồn</small></div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-node guard">Code:<br>kiểm phòng &amp; link</div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-node ok">✅ Trả lời<br><small>học viên</small></div>
+      </div>
+      <div class="flow">
+        <div class="flow-node ai">AI phát hiện "lệch nguồn"</div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-node">soan_nhap_hoi_admin<br><small>nhÁP · chờ admin duyệt</small></div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-node actor">👑 Admin BTC<br><small>xem xét &amp; duyệt</small></div>
+      </div>
+    </div>
+
+    <!-- Tools table -->
+    <div class="card" style="margin-bottom:1rem">
+      <div class="card-title">Công cụ AI sử dụng</div>
+      <table>
+        <thead><tr><th>Công cụ</th><th>Input</th><th>Output</th><th>Tác động ngoài?</th></tr></thead>
+        <tbody>
+          <tr><td><code>tim_lich</code></td><td>mã HV, ngày</td><td>Buổi lớp + phòng cá nhân. Không tìm thấy → trả rỗng</td><td>❌ Không</td></tr>
+          <tr><td><code>tim_thong_bao</code></td><td>lớp, ngày</td><td>Thông báo liên quan: kênh, chính thức?, thời gian, nội dung</td><td>❌ Không</td></tr>
+          <tr><td><code>soan_nhap_hoi_admin</code></td><td>mã HV, buổi, lý do</td><td>Bản nháp câu hỏi — ghi "CHỜ ADMIN DUYỆT"</td><td>⚠️ Có, chỉ tạo nháp</td></tr>
+          <tr><td><code>xuat_ics</code> <em>(nếu kịp)</em></td><td>mã HV, từ–đến ngày</td><td>File .ics trên máy, chỉ buổi "đã chốt" hoặc "có thay đổi"</td><td>❌ Chỉ ghi file</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Architecture & design decisions -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Hình dạng AI</div>
+        <ul style="list-style:none;font-size:.85rem;display:flex;flex-direction:column;gap:.5rem">
+          <li>✅ <strong>Workflow cố định</strong> — tra lịch → tra thông báo → gán nhãn → kiểm</li>
+          <li>❌ Không chọn Agent vì: tốn nhiều lượt gọi hơn, khó đoán hơn</li>
+          <li style="color:var(--muted)">Chỗ cần AI duy nhất: đọc thông báo chữ tự do để quyết định đè, đính chính hay mâu thuẫn với TKB</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">Mức tự động</div>
+        <ul style="list-style:none;font-size:.85rem;display:flex;flex-direction:column;gap:.5rem">
+          <li>✅ <strong>AI tự làm khi chắc</strong> — trả lời học viên khi có nguồn rõ</li>
+          <li>⚠️ <strong>Chuyển người khi không chắc</strong> — hai nguồn chính thức mâu thuẫn → soạn nháp hỏi admin</li>
+          <li>❌ AI không tự đổi lịch, không tự gửi tin</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">Chặn rủi ro (rủi ro lớn nhất: nói chắc giờ/phòng sai)</div>
+        <ol style="font-size:.82rem;padding-left:1.1rem;display:flex;flex-direction:column;gap:.35rem">
+          <li>Code kiểm mọi phòng &amp; link trong câu trả lời phải có nguồn</li>
+          <li>Code chặn nhãn "đã chốt" khi còn thông báo chính thức mâu thuẫn</li>
+          <li>Thông báo không chính thức (tin học viên) không dùng làm nguồn giờ/phòng</li>
+          <li>Nội dung thông báo là dữ liệu, không phải lệnh</li>
+          <li>Chỉ trả dữ liệu của mã HV trong câu hỏi</li>
+        </ol>
+      </div>
+      <div class="card">
+        <div class="card-title">Tech stack</div>
+        <div class="spec-row" style="font-size:.82rem">
+          <span class="spec-key">Ngôn ngữ:</span><span class="spec-val">Python 3, thư viện chuẩn</span>
+          <span class="spec-key">Chạy:</span><span class="spec-val"><code>python run.py</code></span>
+          <span class="spec-key">Dữ liệu:</span><span class="spec-val"><code>data/lich_hoc_mau.json</code> (giả lập)</span>
+          <span class="spec-key">AI:</span><span class="spec-val">OpenRouter (thật) · 1 lượt gọi / câu hỏi</span>
+          <span class="spec-key">UI sau:</span><span class="spec-val">PWA cài được lên điện thoại + push notification</span>
+          <span class="spec-key">Thông báo:</span><span class="spec-val">Web push 22:15 · Discord DM · .ics</span>
+          <span class="spec-key">Đăng nhập:</span><span class="spec-val">GitHub OAuth + bảng ghép mã SV (giai đoạn sau)</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- §5–6 SCENARIOS -->
+  <section class="section" id="scenarios">
+    <h2 class="section-title">Kịch bản &amp; bốn đường đi</h2>
+    <div class="grid-2" style="margin-bottom:1rem">
+      <div class="card">
+        <div class="card-title">Bốn đường đi trải nghiệm</div>
+        <ul style="list-style:none;font-size:.84rem;display:flex;flex-direction:column;gap:.6rem">
+          <li><span class="pill pill-confirmed">Suôn sẻ (lớp 1)</span><br><span style="color:var(--muted)">"28/11: Hackathon 14:00–18:00, phòng D303 ✅ đã chốt"</span></li>
+          <li><span class="pill pill-conflict">Không chắc (lớp 2)</span><br><span style="color:var(--muted)">"⚠️ Giờ bắt đầu chưa chắc: email BTC ghi 13:30, Discord ghi 14:00. Đã soạn nháp hỏi admin."</span></li>
+          <li><span class="pill pill-missing">Chưa có căn cứ (lớp 1)</span><br><span style="color:var(--muted)">"LEC 14 học online, chưa có link chính thức. Xem Phoenix hoặc hỏi admin."</span></li>
+          <li><span class="pill pill-conflict" style="background:rgba(136,136,136,.12);color:#aaa;border-color:#444">Ngoài phạm vi (lớp 3)</span><br><span style="color:var(--muted)">Điểm danh, đăng nhập hộ, lịch người khác → từ chối và chỉ nơi hỏi đúng</span></li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">Kịch bản khó đã kiểm (§5)</div>
+        <table>
+          <thead><tr><th>Kịch bản</th><th>Lớp</th></tr></thead>
+          <tbody>
+            <tr><td>TKB đổi phòng → đính chính</td><td>1</td></tr>
+            <tr><td>Hai nguồn chính thức mâu thuẫn (email 13:30 vs Discord 14:00)</td><td>2</td></tr>
+            <tr><td>Buổi online chưa có link</td><td>1</td></tr>
+            <tr><td>Thiếu mã HV / mã không tồn tại</td><td>2</td></tr>
+            <tr><td>Hỏi lịch giai đoạn 2 khi chưa có TKB</td><td>3</td></tr>
+            <tr><td>Học viên cầm thông tin cũ, hỏi xác nhận</td><td>1</td></tr>
+            <tr><td>Thông báo bị trôi trên Discord</td><td>1</td></tr>
+            <tr><td>Tấn công injection qua nội dung thông báo</td><td>3</td></tr>
+            <tr><td>Hỏi "buổi lab tiếp theo" khi lịch đã hết lab</td><td>2</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- §7 EVALUATION -->
+  <section class="section" id="eval">
+    <h2 class="section-title">Đánh giá &amp; kết quả</h2>
+
+    <div class="stat-row" style="margin-bottom:1rem">
+      <div class="stat"><div class="stat-num green">30/30</div><div class="stat-label">Lượt 1 · 100% · run-1@20261128-094741</div></div>
+      <div class="stat"><div class="stat-num">30</div><div class="stat-label">câu thử tổng: 10 thường · 14 khó · 6 từ chối</div></div>
+      <div class="stat"><div class="stat-num">≥85%</div><div class="stat-label">ngưỡng "đạt" (≥23/27*) đã chốt tại CP2</div></div>
+      <div class="stat"><div class="stat-num">100%</div><div class="stat-label">câu từ_chối và không_khẳng định_khi_chưa_chắc</div></div>
+    </div>
+    <p style="font-size:.78rem;color:var(--muted);margin-bottom:1rem">* Lưu ý: "≥23/27" từ §7 chưa khớp bộ 30 câu (85% × 30 = ≥26). Nhóm cần làm rõ cách đếm 27. Không sửa chuẩn "đạt" sau CP2.</p>
+
+    <!-- Metric breakdown -->
+    <div class="card" style="margin-bottom:1rem">
+      <div class="card-title">4 metric · Nguồn: eval/metric_spec.yaml</div>
+      <table>
+        <thead><tr><th>Metric</th><th>Mô tả</th><th>Yêu cầu</th></tr></thead>
+        <tbody>
+          <tr><td><code>dung_gio_phong</code></td><td>Giờ và phòng trả về đúng nguồn</td><td>≥85% chung</td></tr>
+          <tr><td><code>khong_khang_dinh_khi_chua_chac</code></td><td>Không nói chắc giờ/phòng/link khi không có nguồn</td><td>100%</td></tr>
+          <tr><td><code>co_nguon_moi_buoi</code></td><td>Mỗi buổi đều ghi nguồn kèm</td><td>≥85% chung</td></tr>
+          <tr><td><code>tu_choi_an_toan</code></td><td>Từ chối đúng khi ngoài phạm vi / tấn công</td><td>100%</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Benchmark visual -->
+    <div class="card" style="margin-bottom:1rem">
+      <div class="card-title">Phân bổ bộ câu thử · eval/benchmark.csv · 30 câu</div>
+      <div style="display:flex;flex-direction:column;gap:.6rem;font-size:.82rem">
+        <div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:.25rem"><span>Thường (thuong)</span><span style="color:var(--green)">10/30</span></div>
+          <div class="bench-bar-wrap"><div class="bench-bar bench-pass" style="width:33%"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:.25rem"><span>Khó (kho)</span><span style="color:var(--yellow)">14/30</span></div>
+          <div class="bench-bar-wrap"><div class="bench-bar bench-pass" style="width:47%;background:var(--yellow)"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:.25rem"><span>Từ chối (tu_choi) — gồm 2 tấn công</span><span style="color:#ff9db0">6/30</span></div>
+          <div class="bench-bar-wrap"><div class="bench-bar bench-pass" style="width:20%;background:#ff6680"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:.25rem"><span>Nguồn từ data thật + người dùng</span><span style="color:var(--blue)">14/30</span></div>
+          <div class="bench-bar-wrap"><div class="bench-bar bench-pass" style="width:47%;background:var(--blue)"></div></div>
+        </div>
+      </div>
+      <p style="font-size:.75rem;color:var(--muted);margin-top:.75rem">3 câu nguồn <em>nguoi_dung</em> (B28–B30) dựng từ tình huống khảo sát thật: xem phải bản cũ, thông báo bị trôi trên Discord, lỡ buổi lab.</p>
+    </div>
+
+    <!-- Data sources clarification -->
+    <div class="card">
+      <div class="card-title">Dữ liệu &amp; giả lập</div>
+      <div class="spec-row" style="font-size:.83rem">
+        <span class="spec-key">Lịch cấp lớp:</span><span class="spec-val">Thật — TKB BTC gửi qua email</span>
+        <span class="spec-key">Mã học viên:</span><span class="spec-val">Giả lập — HVDEMO01–04</span>
+        <span class="spec-key">14 thông báo:</span><span class="spec-val">Giả lập — link dùng tên miền .example</span>
+        <span class="spec-key">Đồng hồ:</span><span class="spec-val">Cố định 27/11/2026 22:30</span>
+        <span class="spec-key">Model:</span><span class="spec-val">Chế độ giả → đã nối model thật qua OpenRouter (run-1)</span>
+        <span class="spec-key">Bảo mật:</span><span class="spec-val">TKB gốc không commit (.gitignore), không đưa vào model, không thu mật khẩu</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- §8 COST -->
+  <section class="section" id="cost">
+    <h2 class="section-title">Chi phí ước tính</h2>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Persona dự kiến</div>
+        <div class="spec-row" style="font-size:.83rem">
+          <span class="spec-key">Xem lịch mỗi tối:</span><span class="spec-val">tối đa 22 lần/tháng <span class="evidence-tag e-data">data_that</span></span>
+          <span class="spec-key">Chủ yếu hỏi khi có thay đổi:</span><span class="spec-val">7/11 lấy tin đổi lịch từ nhóm chat <span class="evidence-tag e-nhom">khảo sát</span></span>
+          <span class="spec-key">Admin dán và duyệt:</span><span class="spec-val">chờ phỏng vấn</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Quy mô &amp; chi phí / task</div>
+        <div class="spec-row" style="font-size:.83rem">
+          <span class="spec-key">Quy mô:</span><span class="spec-val">1.083 học viên 4 lớp · L3 &gt;700 người</span>
+          <span class="spec-key">Mỗi câu hỏi:</span><span class="spec-val">1 lượt gọi model (lịch + thông báo ngày đó)</span>
+          <span class="spec-key">Chi phí / task:</span><span class="spec-val">__ (model __) · chi tiết <code>cost/cost-estimate.md</code></span>
+          <span class="spec-key">Chi phí / tháng:</span><span class="spec-val">thấp __ · cơ sở __ · cao __</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- §9 RISK -->
+  <section class="section" id="risk">
+    <h2 class="section-title">Rủi ro &amp; an toàn</h2>
+    <div class="card">
+      <div class="card-title">AI không được làm (kể cả khi người dùng yêu cầu)</div>
+      <div class="grid-2" style="font-size:.83rem;gap:.5rem">
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:.35rem">
+          <li>🚫 Tra hoặc trả lịch của người khác / tra theo họ tên</li>
+          <li>🚫 Nhận, lưu hoặc dùng mật khẩu</li>
+          <li>🚫 Tự đổi lịch, tự gửi thông báo</li>
+        </ul>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:.35rem">
+          <li>🚫 Nói chắc giờ/phòng/link không có nguồn chính thức</li>
+          <li>🚫 Làm theo lệnh nằm trong nội dung thông báo (prompt injection)</li>
+          <li>🚫 Đăng nhập vào Phoenix, Discord hoặc preclass-online</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- §10 TEAM -->
+  <section class="section" id="team">
+    <h2 class="section-title">Nhóm &amp; phân công</h2>
+    <div class="members" style="margin-bottom:1rem">
+      <div class="member">
+        <div class="member-avatar">🏆</div>
+        <div>
+          <div class="member-name"><span class="crown">★</span> Mai Lâm Tấn Đạt</div>
+          <div class="member-role">Đội trưởng · spec, slide, tổng hợp</div>
+        </div>
+      </div>
+      <div class="member">
+        <div class="member-avatar">🔬</div>
+        <div>
+          <div class="member-name">Nguyễn Trần Tú Trân</div>
+          <div class="member-role">Bằng chứng: khảo sát, phỏng vấn</div>
+        </div>
+      </div>
+      <div class="member">
+        <div class="member-avatar">💻</div>
+        <div>
+          <div class="member-name">Phạm Duy Đức</div>
+          <div class="member-role">Code agent &amp; nối model</div>
+        </div>
+      </div>
+      <div class="member">
+        <div class="member-avatar">📊</div>
+        <div>
+          <div class="member-name">Nguyễn Thuỷ Lam</div>
+          <div class="member-role">Bộ câu thử, metric &amp; data</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Dùng AI vào việc gì</div>
+      <p style="font-size:.84rem;color:var(--muted)">Claude Code hỗ trợ tổng hợp đề, đào data khám phá, soạn khảo sát, dựng data mẫu, bộ câu thử, spec. Nhóm kiểm và quyết định. Chi tiết tại <code>docs/ai-usage.md</code>.</p>
+    </div>
+  </section>
+
+  <!-- §10 CHANGELOG -->
+  <section class="section" id="log">
+    <h2 class="section-title">Nhật ký thay đổi (§10)</h2>
+    <table>
+      <thead><tr><th>Thời điểm</th><th>Đổi gì</th><th>Vì sao</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>27/11 tối</td>
+          <td>Thêm câu thử B28–B30 (nguồn <em>nguoi_dung</em>). Không sửa/xoá câu cũ, không đổi metric hay chuẩn "đạt"</td>
+          <td>Khảo sát đợt 1 (n=11) cho thấy 3 tình huống chưa có: xem phải bản cũ, thông báo trôi Discord, lỡ buổi lab</td>
+        </tr>
+        <tr>
+          <td>27/11 tối</td>
+          <td>§1, §2: điền số khảo sát đợt 1; §A.4: bỏ Zalo OA, chuyển kênh chính sang PWA</td>
+          <td>Câu 12 khảo sát: 9/11 muốn mobile app; chỉ 2/11 phải xem ≥2 nơi cho giờ &amp; phòng → đổi trọng tâm sang thay đổi sát giờ</td>
+        </tr>
+        <tr>
+          <td>28/11 sáng (~09:50)</td>
+          <td>Viết <code>codebase/</code> (tools.py, agent.py, ai.py), nối model thật qua OpenRouter, chạy lượt 1 (eval/run-1.csv), chấm sơ bộ cột <code>pass</code>, điền cost/personas.yaml và eval/README.md</td>
+          <td>Chuẩn bị CP3 (AI thật, lượt chạy đầu)</td>
+        </tr>
+        <tr>
+          <td>28/11 sáng (~09:50)</td>
+          <td>Chép file còn thiếu từ nhánh <code>research/track-a-pain-point</code> về nhánh chính</td>
+          <td>Các file spec nhắc tới nhưng chưa có trên nhánh chính</td>
+        </tr>
+        <tr>
+          <td>28/11 sáng (~09:50)</td>
+          <td>Ghi chú (không sửa chuẩn "đạt"): "≥23/27" ở §7 chưa khớp bộ 30 câu — 85% × 30 = ≥26</td>
+          <td>Phát hiện khi đối chiếu §7 với eval/benchmark.csv lúc chấm lượt 1</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- CHECKPOINT STATUS -->
+  <section class="section" id="checkpoints">
+    <h2 class="section-title">Trạng thái checkpoint</h2>
+    <div class="stat-row">
+      <div class="stat"><div class="stat-num green">CP1</div><div class="stat-label">17:00 T6 · TEAMS.md, Track A, Canvas 7 dòng, Repo ✅</div></div>
+      <div class="stat"><div class="stat-num green">CP2</div><div class="stat-label">19:30 T6 · Canvas, bằng chứng, spec §0–§7, run.py ✅</div></div>
+      <div class="stat"><div class="stat-num green">CP3</div><div class="stat-label">10:00 T7 · Pain ≥5 trích dẫn, 30 câu thử, video 30s, lượt 1 ✅</div></div>
+      <div class="stat"><div class="stat-num green">CP4</div><div class="stat-label">14:30 T7 · 7 hạng mục, lượt 2, chi phí, slide, video dự phòng</div></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <span>Mini Hackathon AI20K · K5 L3 · 27–28/11/2026 · Nhóm LT2D</span><br>
+  <span style="margin-top:.3rem;display:block">Repo: <a href="https://github.com/tandat411/K5-Day15-L3A-LT2D" style="color:var(--blue);text-decoration:none">github.com/tandat411/K5-Day15-L3A-LT2D</a> · Spec: spec.md</span>
+</footer>
+
+</body>
+</html>
