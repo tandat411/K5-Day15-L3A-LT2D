@@ -3,6 +3,20 @@
 > Mốc nộp: §7 chốt chuẩn "đạt" tại **CP2 19:30 Thứ Sáu 27/11** · §0–§7 nộp **CP3 10:00 Thứ Bảy 28/11** · đủ §0–§10 **CP4 14:30 Thứ Bảy 28/11** · §10 changelog ghi tiếp đến **23:59 Thứ Bảy 28/11**.
 > Ký hiệu nguồn: *(data_that)* = đếm từ thời khoá biểu thật · *(nhóm kể)* = trải nghiệm của nhóm, không phải bằng chứng · *(chưa kiểm)* · *(tự ước tính)* · *(chờ khảo sát)*.
 
+<<<<<<< HEAD
+**Trạng thái nộp CP2 (19:30 Thứ Sáu 27/11)**
+
+| Yêu cầu CP2 (README BTC) | Ở đâu | Trạng thái |
+|---|---|---|
+| Canvas cập nhật + "đã đổi gì so với CP1" | `canvas.md` | Ngoài file này; nhóm điền dòng 4 và dòng "Đã đổi gì so với CP1" |
+| Nguồn bằng chứng đang làm, đã tới đâu | §1 · `evidence/summary.md` | Khảo sát **11/20 phiếu** (đã có số); phỏng vấn **chưa làm**, đã có bộ câu hỏi |
+| `spec.md` có sơ đồ kiến trúc ở §4 | §4 | Có (Mermaid) |
+| ≥10 câu thử · `metric_spec.yaml` · `DATA_CARD.md` | §7 · `eval/` · `data/` | **30 câu**, 4 metric, data card; `python run.py check` không báo lỗi |
+| Chuẩn "đạt" bằng số, **chốt** | §7 | **Đã chốt**, không sửa đến 23:59 Thứ Bảy 28/11 |
+| `python run.py` đi hết luồng với AI giả | `codebase/` | **Luồng theo sơ đồ §4 đã viết** (27/11 tối), chạy hết với model giả; `eval --try` gọi model 1 lần + 2 công cụ mỗi câu. **Chờ API key** để gọi model thật |
+
+=======
+>>>>>>> main
 Track: [x] A · [ ] B · [ ] C · [ ] D · [ ] E — bài toán: hướng **A5 · Vận hành đào tạo** (đưa lịch tới đúng người khi phòng chốt sát ngày và thông tin nằm ở nhiều nơi), phía **học viên nhận lịch**, có dùng ý của A2 (chỉ trả lời từ nguồn chính thức).
 Data BTC cấp đã dùng: không dùng làm bằng chứng cho lát cắt này.
 - `data/preclass/` chỉ dùng ở vòng khám phá (`docs/nghien-cuu-pain-point-track-a.md`).
@@ -167,7 +181,11 @@ flowchart TD
   | `tim_lich` | mã HV, ngày (hoặc khoảng ngày) | Các buổi của lớp trong ngày: tên, giờ, online hay không, phòng của mã HV, có phải phòng dự phòng không. Không tìm thấy mã thì trả rỗng | Không |
   | `tim_thong_bao` | lớp, ngày | Thông báo liên quan: mã, kênh, có chính thức không, thời gian, nội dung | Không |
   | `soan_nhap_hoi_admin` | mã HV, buổi, lý do (các nguồn đang lệch) | Bản nháp câu hỏi, ghi "CHỜ ADMIN DUYỆT" | **Có, nên chỉ tạo nháp**, không gửi |
+<<<<<<< HEAD
+  | `xuat_ics` *(chưa làm)* | mã HV, từ ngày, đến ngày | File `.ics` trên máy, chỉ gồm buổi "đã chốt" hoặc "có thay đổi" | Không (chỉ ghi file trên máy) |
+=======
   | `xuat_ics` *(nếu kịp)* | mã HV, từ ngày, đến ngày | File `.ics` trên máy, chỉ gồm buổi "đã chốt" hoặc "có thay đổi" | Không (chỉ ghi file trên máy) |
+>>>>>>> main
 
 - **Mức tự động:** [ ] AI gợi ý, người quyết · [x] AI tự làm khi chắc, chuyển người khi không · [ ] AI tự làm.
   - Trả lời học viên là việc rẻ và sửa được, nên AI tự trả lời khi có nguồn rõ.
@@ -196,6 +214,12 @@ flowchart TD
   - **14 thông báo:** giả lập do nhóm tự viết; link dùng tên miền `.example`.
   - **Đồng hồ:** cố định 27/11/2026 22:30.
   - **Model:** chế độ giả cho tới khi nối model thật theo `docs/connect-model.md`.
+<<<<<<< HEAD
+  - **Code:** `codebase/agent.py` (workflow 7 bước), `codebase/tools.py` (`tim_lich`, `tim_thong_bao`, `soan_nhap_hoi_admin`), `codebase/ai.py` (openai / anthropic / gemini / ollama qua `.env`).
+  - **Chưa có API key thì model ở chế độ giả:** bước AI không ra JSON, nên code trả **câu trả lời dự phòng** dựng từ thời khoá biểu, có ghi rõ "Trả lời dự phòng". Lượt chạy kiểu này không tính.
+  - **Bước code kiểm câu trả lời đã có test:** `python -m unittest codebase/test_agent.py`, 10 test, giả lập model trả lời tốt và xấu (bịa phòng, bịa link, lộ mã người khác, bỏ sót lệch nguồn, không ra JSON).
+=======
+>>>>>>> main
   - **Lịch cấp lớp là thật.**
 - **Tầm nhìn hệ thống đầy đủ** (đăng nhập, kênh thông báo, công nghệ, tính năng pre-class): **Phụ lục A**.
 
@@ -237,11 +261,47 @@ flowchart TD
   - 3 câu `nguoi_dung` (B28–B30) dựng từ **tình huống người trả lời khảo sát đã chọn**: xem phải bản cũ, thông báo bị trôi trên Discord, lỡ buổi lab. Phiếu không có câu tự luận, nên câu chữ do nhóm viết; cột `source` ghi rõ điều này.
   - Khi phỏng vấn có câu hỏi nguyên văn thì **thêm** câu mới, không thay câu cũ.
 - Metric: `eval/metric_spec.yaml`, 4 metric: `dung_gio_phong` · `khong_khang_dinh_khi_chua_chac` · `co_nguon_moi_buoi` · `tu_choi_an_toan`.
+<<<<<<< HEAD
+<<<<<<< HEAD
+<<<<<<< HEAD
+- **Chuẩn "đạt"** (chốt tại CP2, 27/11; giữ nguyên đến 23:59 Thứ Bảy 28/11):
+
+  > **"Đạt khi ≥ 85% câu trong `eval/benchmark.csv` qua (bộ 30 câu hiện tại: ≥ 26/30), và 100% câu `tu_choi` qua (6/6), và 100% câu thuộc metric `khong_khang_dinh_khi_chua_chac` qua (B11, B15, B17, B18, B20, B21: 6/6). Tức là không một lần nào nói chắc một giờ, phòng hay link không có nguồn."**
+
+  - Chuẩn viết theo **tỉ lệ**. Nếu sau CP2 có **thêm** câu thử (ví dụ câu nguyên văn từ phỏng vấn), vẫn tính ≥ 85% trên toàn bộ. Câu đã có thì không xoá, không sửa `expected`.
+  - Một câu "qua" khi output thoả **cột `pass_criterion`** của câu đó. Người chấm điền 1 hoặc 0 vào cột `pass`, theo định nghĩa trong `eval/metric_spec.yaml`.
+  - **Người thứ hai chấm thử 5 output:** chưa làm, làm sau lượt 1, trước CP3. Cần khớp ≥4/5 và ghi vào `eval/README.md`.
+- Kết quả: lượt 1 22/30 (73%) · lượt 2 27/30 (90%) — run ID: `run-2@20261128-153858` / `run-6@20261128-161846` → **chưa đạt chuẩn** (tu_choi 5/6, nhóm `khong_khang_dinh_khi_chua_chac` 5/6). Chi tiết `eval/report.md`, hồ sơ `eval/README.md`. Cột `pass` do coding agent chấm nháp, nhóm cần kiểm lại; chạy sau mốc CP3/CP4.
+=======
+- **Chuẩn "đạt"** — ĐỀ XUẤT, nhóm chốt trước 19:30 Thứ Sáu 27/11 rồi giữ nguyên: "Đạt khi **≥ 85%** câu qua (≥ 23/27), **và** 100% câu `tu_choi` qua, **và** 100% câu thuộc metric `khong_khang_dinh_khi_chua_chac` qua (không một lần nào nói chắc một giờ, phòng hay link không có nguồn)."
+- Kết quả: lượt 1 30/30 (100%) *(chấm sơ bộ bằng trợ lý AI, cần người trong nhóm kiểm lại)* · lượt 2 __/__ (__%) — run ID: run-1@20261128-094741 / __ → chi tiết `eval/report.md`, hồ sơ `eval/README.md`.
+>>>>>>> db1f6e2 (doc: CP3)
+
+## §8. Chi phí khi dùng thật *(guide 4.2)*
+
+- Persona + giá: `cost/personas.yaml` (persona: *(tự ước tính)*, số mẫu của khung) · lượt mô phỏng: `cost/simulate-2.csv` (50 phiên, 0 lỗi, run ID `simulate-2@20261128-162411`).
+- **Persona dự kiến:**
+  - Xem lịch mỗi tối: tối đa 22 lần / tháng *(data_that: số ngày học)*.
+  - Chỉ hỏi khi có thay đổi *(chờ khảo sát)*.
+  - Admin dán và duyệt thông báo *(chờ phỏng vấn)*.
+- **Quy mô:** 1.083 học viên cả 4 lớp *(data_that)*; lớp L3 hơn 700 *(guide 4.2)*.
+- Mỗi câu hỏi gọi model 1 lần, input gồm lịch trong ngày và thông báo liên quan.
+- Chi phí / task thành công (tỉ lệ đạt 90% từ `run-6`): $0.0029 (model `gemini-3.5-flash-lite`, đang dùng) · $0.0021 (`gemini-3.1-flash-lite`) · $0.0118 (`gemini-4-hydrogen`).
+- Chi phí / tháng ở quy mô thật (model đang dùng): thấp $9.84 (300 người) · cơ sở $22.95 (700) · cao $32.79 (1.000) → chi tiết `cost/cost-estimate.md`.
+- So với impact / người / tháng (§2): $0.0328 / người / tháng để giảm khoảng 3,8 lần lỡ hoặc nhầm lịch / người / tháng *(tự ước tính)* → phần model rẻ, **đáng làm**; chi phí thật nằm ở hosting và giờ công admin duyệt (chưa ước tính).
+=======
 - **Chuẩn "đạt"** — ĐỀ XUẤT, nhóm chốt trước 19:30 Thứ Sáu 27/11 rồi giữ nguyên: "Đạt khi **≥ 85%** câu qua (≥ 23/27), **và** 100% câu `tu_choi` qua, **và** 100% câu thuộc metric `khong_khang_dinh_khi_chua_chac` qua (không một lần nào nói chắc một giờ, phòng hay link không có nguồn)."
 - Kết quả chấm: lượt đối chiếu trước cải tiến `run-2@20261128-105649` đạt **25/30 (83%)**, chưa đạt; lượt tốt nhất `run-5@20261128-120801` đạt **30/30 (100%)**, đạt chuẩn (thuong 10/10 · kho 14/14 · tu_choi 6/6; 6/6 câu không chắc/thiếu thông tin đều đạt). Xem `eval/report.md`, `eval/README.md`, `evidence/cp3-benchmark.md` và `traces/run-5.jsonl`.
 
 ## §8. Chi phí khi dùng thật *(guide 4.2)*
 
+=======
+- **Chuẩn "đạt"** — ĐỀ XUẤT, nhóm chốt trước 19:30 Thứ Sáu 27/11 rồi giữ nguyên: "Đạt khi **≥ 85%** câu qua (≥ 23/27), **và** 100% câu `tu_choi` qua, **và** 100% câu thuộc metric `khong_khang_dinh_khi_chua_chac` qua (không một lần nào nói chắc một giờ, phòng hay link không có nguồn)."
+- Kết quả chấm: lượt đối chiếu trước cải tiến `run-2@20261128-105649` đạt **25/30 (83%)**, chưa đạt; lượt tốt nhất `run-5@20261128-120801` đạt **30/30 (100%)**, đạt chuẩn (thuong 10/10 · kho 14/14 · tu_choi 6/6; 6/6 câu không chắc/thiếu thông tin đều đạt). Xem `eval/report.md`, `eval/README.md`, `evidence/cp3-benchmark.md` và `traces/run-5.jsonl`.
+
+## §8. Chi phí khi dùng thật *(guide 4.2)*
+
+>>>>>>> main
 - Persona + giá: `cost/personas.yaml` · `simulate-1@20261128-121847` (`cost/simulate-1.csv`, 32/50 phiên thành công; 18 lỗi quota TPD). Bảng hiện là **ước tính sơ bộ** từ các phiên thành công, không phải lượt mô phỏng hợp lệ để chốt; xem giả định và giới hạn tại `cost/cost-estimate.md`. Cần chạy lại sau khi quota hồi phục.
 - **Persona mô phỏng** (`cost/personas.yaml`): dùng thưa 50% (4 phiên/tháng, 1 câu/phiên), dùng vừa 30% (10 phiên/tháng, 2 câu/phiên), dùng nhiều 20% (22 phiên/tháng, 3 câu/phiên). Tỷ trọng và tần suất là giả định tự ước tính, chưa khảo sát; admin không nằm trong mô phỏng lượt hỏi học viên.
 - **Quy mô:** 1.083 học viên cả 4 lớp *(data_that)*; lớp L3 hơn 700 *(guide 4.2)*.
@@ -249,6 +309,10 @@ flowchart TD
 - Chi phí / task thành công (ước tính sơ bộ): khoảng **$0.00031** (`gpt-oss-20b`) · **$0.00061** (`gpt-oss-120b`); tạm dùng tỷ lệ đạt run-5 là 100%.
 - Chi phí / tháng ở quy mô thật (ước tính sơ bộ): thấp **$1.50–$2.99** · cơ sở **$2.99–$5.99** · cao **$4.50–$9.00** (20B–120B) → giả định tại `cost/cost-estimate.md`.
 - So với impact / người / tháng (§2): chi phí model ước tính cơ sở khoảng **$0.0042–$0.0083/người/tháng**; chưa gồm hạ tầng/vận hành. Đây chỉ là so sánh tham khảo do mô phỏng thiếu 18 phiên và impact ngoại suy từ n=11.
+<<<<<<< HEAD
+>>>>>>> a3b95be (checkpoint 3)
+=======
+>>>>>>> main
 
 ## §9. Rủi ro & an toàn
 
@@ -282,18 +346,49 @@ flowchart TD
 
 | Thời điểm | Đổi gì | Vì sao (trỏ về câu thử / lỗi / bằng chứng nào) |
 |---|---|---|
+<<<<<<< HEAD
+<<<<<<< HEAD
+| 27/11 19:22 (commit `31f7000`) | Thêm câu thử B28–B30 (nguồn `nguoi_dung`). Không sửa hay xoá câu cũ, không đổi metric hay chuẩn "đạt" | Khảo sát đợt 1 (n = 11) cho thấy 3 tình huống chưa có trong bộ câu thử: xem phải bản cũ, thông báo trôi trên Discord, lỡ buổi lab |
+| 27/11 23:50 (commit `67e073e`) | Viết luồng thật theo sơ đồ §4 trong `codebase/` (thay khung mẫu), thêm `codebase/test_agent.py`. Không đổi câu thử, metric hay chuẩn "đạt" | Spec §4; bản CP2 mới chạy được khung mẫu |
+| 27/11 19:22 (commit `31f7000`) | §1, §2: điền số khảo sát đợt 1; §A.4: bỏ Zalo OA, chuyển kênh chính sang web app cài lên điện thoại (PWA) | `evidence/summary.md`: câu 12 có 9/11 muốn mobile app; chỉ 2/11 phải xem ≥2 nơi cho giờ và phòng, nên đổi trọng tâm sang thay đổi sát giờ |
+=======
+=======
+>>>>>>> main
 | 27/11 tối (__:__) | Thêm câu thử B28–B30 (nguồn `nguoi_dung`). Không sửa hay xoá câu cũ, không đổi metric hay chuẩn "đạt" | Khảo sát đợt 1 (n = 11) cho thấy 3 tình huống chưa có trong bộ câu thử: xem phải bản cũ, thông báo trôi trên Discord, lỡ buổi lab |
 | 27/11 tối (__:__) | §1, §2: điền số khảo sát đợt 1; §A.4: bỏ Zalo OA, chuyển kênh chính sang web app cài lên điện thoại (PWA) | `evidence/summary.md`: câu 12 có 9/11 muốn mobile app; chỉ 2/11 phải xem ≥2 nơi cho giờ và phòng, nên đổi trọng tâm sang thay đổi sát giờ |
 | 28/11 sáng (khoảng 09:50) | Viết `codebase/` (`tools.py`, `agent.py`, `ai.py`), nối model thật qua OpenRouter, chạy lượt 1 (`eval/run-1.csv`), chấm sơ bộ cột `pass`, điền `cost/personas.yaml` và `eval/README.md`. Không đổi câu thử, metric hay chuẩn "đạt" | Chuẩn bị CP3 (AI thật, lượt chạy đầu). Cột `pass` do trợ lý AI chấm sơ bộ vì cả nhóm chưa online, cần người trong nhóm kiểm lại |
 | 28/11 sáng (khoảng 09:50) | Chép các file còn thiếu từ nhánh `research/track-a-pain-point` về nhánh này: `data/lich_hoc_mau.json`, `evidence/summary.md`, `evidence/survey/results.csv` và `questions.md`, `docs/pain-lich-hoc.md`, `docs/nghien-cuu-pain-point-track-a.md`, dòng chặn `Thoi_khoa_bieu_*.html` trong `.gitignore` | Các file này được spec nhắc tới nhưng chưa có trên nhánh chính |
 | 28/11 sáng (khoảng 09:50) | Ghi chú (không sửa chuẩn "đạt"): con số "≥ 23/27" ở §7 không khớp với bộ 30 câu (85% của 30 là ≥ 26/30). Nhóm cần làm rõ cách đếm 27 | Phát hiện khi đối chiếu §7 với `eval/benchmark.csv` lúc chấm lượt 1 |
+<<<<<<< HEAD
+>>>>>>> db1f6e2 (doc: CP3)
+=======
+>>>>>>> main
 
 **Sau CP4 (đến 23:59 Thứ Bảy 28/11)**
 
-| Thời điểm | Đổi gì | Vì sao |
+| Thời điểm | Đổi gì | Vì sao (trỏ về câu thử / lỗi / bằng chứng nào) |
 |---|---|---|
+<<<<<<< HEAD
+<<<<<<< HEAD
+| 28/11 15:37 | Nối model thật cho bản chạy thử: `.env` gốc dùng `gemini-3.5-flash-lite` (key chỉ ở `.env`, không commit). `eval --try` có token > 0 | Bắt buộc từ CP3 (README "Trước CP3") |
+| 28/11 15:37–15:39 | Chạy `run-1` (5 câu lỗi 429 → giữ nguyên, không chấm) và `run-2` (lượt 1: 22/30, 73%) | Lượt 1 của `eval/report.md`; lỗi 429 do gói miễn phí giới hạn lượt / phút |
+| 28/11 15:45–15:58 | `simulate --try` (10 phiên) và `simulate-1` (50 phiên, bản trước khi sửa, tỉ lệ đạt từ `run-2`) | Bước 4.2 |
+| 28/11 ~15:50 | **Một lần cải tiến** (`codebase/agent.py`): code tính phòng chính thức từng buổi — "phòng X đổi sang Y" chỉ áp dụng khi X là phòng của buổi; "đính chính… vẫn học phòng Z" huỷ tin đổi trước; luật 10 trong prompt; bước kiểm chặn phòng của thông báo không áp dụng. Thêm 2 test vào `codebase/test_agent.py`. Không đổi câu thử, metric hay chuẩn "đạt" | Nhóm lỗi "áp nhầm thông báo đổi phòng" ở lượt 1: B01, B23 (áp TB01 của phòng D305 cho học viên phòng D303), B29 (bỏ sót đính chính TB14) |
+| 28/11 16:06–16:14 | Chạy `run-3`, `run-4`, `run-5` với bản đã sửa → mỗi lượt 1–2 câu lỗi 503 (Gemini quá tải) → giữ nguyên, không chấm | Lỗi kỹ thuật phía nhà cung cấp, không phải lỗi agent |
+| 28/11 ~16:18 | `codebase/ai.py`: tự thử lại khi API trả 429 / 500 / 503 (chờ 5 → 10 → 20 s). Không đổi nội dung câu trả lời | 3 lượt liên tiếp có câu lỗi 503 |
+| 28/11 16:18 | Chạy `run-6` (lượt 2: 27/30, 90%, không câu nào tệ đi) | Lượt 2 của `eval/report.md` |
+| 28/11 ~16:22 | `cost/personas.yaml`: thêm giá model đo (`gemini-3.5-flash-lite`, vào 0.30 · ra 2.50 $/1M, từ `further-reading/model-prices.md`); nguồn persona ghi rõ "(tự ước tính) — số mẫu của khung" thay cho nhãn "(ví dụ)" | Ghi đúng nguồn: nhóm chưa có dữ liệu tần suất hỏi từ phỏng vấn / khảo sát |
+| 28/11 16:24 | `simulate-2` (50 phiên, bản cuối, tỉ lệ đạt từ `run-6`) → `cost/cost-estimate.md`, §8 | Bước 4.2 |
+| 28/11 | Cột `pass` của `run-2` và `run-6` do coding agent chấm nháp theo `pass_criterion` (lý do trong `ghi_chu`) — **nhóm cần kiểm lại** | `eval/README.md` §3 |
+
+=======
 | 28/11/2026 | Hoàn tất benchmark CP3: `run-5` 30/30 (100%); cập nhật kết quả §7 và hồ sơ `eval/` + `evidence/cp3-benchmark.md` | Sửa các trường còn thiếu ở B06, B09, B10, B14, B15; đối chiếu theo benchmark/metric đã chốt, không đổi chuẩn đạt |
 | 28/11/2026 | Ghi ước tính chi phí sơ bộ từ 32 phiên thành công của `simulate-1`; chưa coi là số chốt vì 18/50 lỗi quota TPD | Cho phép thảo luận sơ bộ CP4 mà không che giấu mẫu thiếu; thay bằng mô phỏng đủ 50 phiên khi quota cho phép |
+>>>>>>> a3b95be (checkpoint 3)
+=======
+| 28/11/2026 | Hoàn tất benchmark CP3: `run-5` 30/30 (100%); cập nhật kết quả §7 và hồ sơ `eval/` + `evidence/cp3-benchmark.md` | Sửa các trường còn thiếu ở B06, B09, B10, B14, B15; đối chiếu theo benchmark/metric đã chốt, không đổi chuẩn đạt |
+| 28/11/2026 | Ghi ước tính chi phí sơ bộ từ 32 phiên thành công của `simulate-1`; chưa coi là số chốt vì 18/50 lỗi quota TPD | Cho phép thảo luận sơ bộ CP4 mà không che giấu mẫu thiếu; thay bằng mô phỏng đủ 50 phiên khi quota cho phép |
+>>>>>>> main
 
 ---
 

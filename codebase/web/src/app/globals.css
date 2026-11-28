@@ -1,0 +1,320 @@
+/* Scan only src/ for class names. Scanning the whole project made Turbopack rebuild CSS whenever
+   Next wrote its dev logs to .next/dev/logs, which sent the browser into an endless reload loop. */
+@import "tailwindcss" source("../");
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-sans);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  /* VinUni extras */
+  --color-brand-red: var(--brand-red);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-ev-class: var(--ev-class);
+  --color-ev-teaching: var(--ev-teaching);
+  --color-ev-mentor: var(--ev-mentor);
+  --color-ev-workshop: var(--ev-workshop);
+  --color-ev-office: var(--ev-office);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+/* VinUni palette: Delf Blue #35426E (primary), Mahogany Red #C4232A (accent, used sparingly). */
+:root {
+  --background: #f7f8fa;
+  --foreground: #1f2937;
+  --card: #ffffff;
+  --card-foreground: #1f2937;
+  --popover: #ffffff;
+  --popover-foreground: #1f2937;
+  --primary: #35426e;
+  --primary-foreground: #ffffff;
+  --secondary: #eef0f5;
+  --secondary-foreground: #35426e;
+  --muted: #f1f2f5;
+  --muted-foreground: #6b7280;
+  --accent: #eef0f5;
+  --accent-foreground: #35426e;
+  --destructive: #c4232a;
+  --border: #e5e7eb;
+  --input: #e5e7eb;
+  --ring: #35426e;
+  --radius: 0.625rem;
+
+  --brand-red: #c4232a;
+  --success: #e7f4ec;
+  --success-foreground: #2f6b47;
+  --warning: #fdf5e1;
+  --warning-foreground: #8a6116;
+
+  /* Soft, non-neon event colours (background tint; text stays dark) */
+  --ev-class: #e6eaf4;
+  --ev-teaching: #e8f2ec;
+  --ev-mentor: #f3ecf7;
+  --ev-workshop: #fbeeee;
+  --ev-office: #fdf5e1;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+  /* Mobile first: grid items may shrink below their content (long titles truncate instead of widening
+     the page). Utilities such as min-w-56 still win (utilities layer). */
+  .grid > * {
+    min-width: 0;
+  }
+  /* Safety net: never let the page scroll sideways on a phone. "clip" (not "hidden") keeps
+     position: sticky working. */
+  html,
+  body {
+    overflow-x: clip;
+  }
+}
+
+/* FullCalendar — VinUni theme (calm, low saturation) */
+.fc {
+  --fc-border-color: var(--border);
+  --fc-page-bg-color: var(--card);
+  --fc-neutral-bg-color: var(--muted);
+  --fc-today-bg-color: #eef0f5;
+  --fc-now-indicator-color: var(--brand-red);
+  --fc-button-text-color: #ffffff;
+  --fc-button-bg-color: var(--primary);
+  --fc-button-border-color: var(--primary);
+  --fc-button-hover-bg-color: #2b3659;
+  --fc-button-hover-border-color: #2b3659;
+  --fc-button-active-bg-color: #232c49;
+  --fc-button-active-border-color: #232c49;
+  --fc-list-event-hover-bg-color: var(--muted);
+  --fc-event-text-color: #1f2937;
+  font-size: 0.875rem;
+}
+.fc .fc-toolbar-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+.fc .fc-button {
+  border-radius: 0.5rem;
+  font-size: 0.8rem;
+  padding: 0.3rem 0.65rem;
+}
+.fc .fc-event {
+  cursor: pointer;
+}
+.fc .fc-event:focus-visible {
+  outline: 2px solid var(--ring);
+}
+.fc .fc-timegrid-event .fc-event-main,
+.fc .fc-daygrid-event {
+  color: #1f2937;
+}
+
+/* Readable events: taller time slots (1 hour ≈ 80px fits time + 2-line title + room),
+   wrapping text in month cells, and room for the custom event body (calendar-view.tsx). */
+.fc .fc-timegrid-slot {
+  height: 2.5rem; /* 1 hour = 80px: time + 2-line title + room + coach/mentor */
+}
+/* If a short event still has more lines than room, fade the last line instead of cutting a letter in half
+   (the full text is in the hover tooltip). */
+.fc .fc-event-body-fade {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent);
+}
+.fc .fc-timegrid-event {
+  border-radius: 0.375rem;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--card);
+}
+.fc .fc-timegrid-event .fc-event-main {
+  padding: 0;
+}
+.fc .fc-daygrid-event {
+  white-space: normal;
+  border-radius: 0.3rem;
+}
+.fc .fc-daygrid-block-event .fc-event-main {
+  padding: 0;
+}
+.fc .fc-daygrid-more-link {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--primary);
+}
+.fc .fc-col-header-cell-cushion {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--foreground);
+  text-transform: capitalize;
+}
+
+/* Landing page motion. Everything sits behind prefers-reduced-motion, so users who turned
+   animations off in their OS see the final, static page. Delays come from --delay / --i. */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes draw-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+@keyframes bell-ring {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  10% {
+    transform: rotate(16deg);
+  }
+  20% {
+    transform: rotate(-14deg);
+  }
+  30% {
+    transform: rotate(9deg);
+  }
+  40% {
+    transform: rotate(-5deg);
+  }
+}
+@keyframes progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .anim-fade-up {
+    animation: fade-up 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) var(--delay, 0ms) both;
+  }
+  .anim-pop-in {
+    animation: pop-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) var(--delay, 0ms) both;
+  }
+  .anim-draw-x {
+    transform-origin: left;
+    animation: draw-x 0.8s cubic-bezier(0.6, 0, 0.2, 1) var(--delay, 0ms) both;
+  }
+  .anim-float {
+    animation: float-y 4.5s ease-in-out var(--delay, 0ms) infinite;
+  }
+  .anim-bell {
+    transform-origin: 50% 15%;
+    animation: bell-ring 3s ease-in-out var(--delay, 0ms) infinite;
+  }
+  .anim-progress {
+    transform-origin: left;
+    animation: progress 6s linear var(--delay, 0ms) infinite;
+  }
+  /* Scroll reveal without JS (CSS scroll-driven animations). Browsers without support
+     simply show the content — never hidden. --i staggers items in the same row. */
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: fade-up linear both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--i, 0) * 6%) entry calc(55% + var(--i, 0) * 6%);
+    }
+  }
+}
+
+/* Phone month grid (calendar-view.tsx "fc-compact"): events are dots in one wrapped row per day,
+   the day number is a link to that day. */
+.fc-compact .fc-daygrid-day-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 0 4px 6px;
+  min-height: 0;
+}
+.fc-compact .fc-daygrid-event-harness {
+  margin: 0 !important;
+}
+.fc-compact .fc-daygrid-block-event {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0;
+}
+.fc-compact .fc-daygrid-day-frame {
+  min-height: 3.25rem;
+}
+.fc-compact .fc-daygrid-day-number {
+  font-size: 0.8rem;
+  padding: 4px 6px;
+}
+.fc-compact .fc-col-header-cell-cushion {
+  font-size: 0.7rem;
+  padding: 4px 0;
+}
+.fc-compact .fc-timegrid-slot-label-cushion {
+  font-size: 0.7rem;
+}
+/* nav links (day numbers / headers) look like plain text */
+.fc .fc-daygrid-day-number,
+.fc .fc-col-header-cell-cushion {
+  color: inherit;
+  text-decoration: none;
+}

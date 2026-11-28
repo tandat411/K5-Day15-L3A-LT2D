@@ -13,10 +13,8 @@ Chế độ giả (MODEL_PROVIDER trống hoặc fake): trả câu giả, model 
 Nhà cung cấp đang dùng: openrouter (API theo định dạng OpenAI). Key đọc từ .env (không commit).
 """
 import json
-import json
 import os
-import urllib.error
-import urllib.request
+import time
 import urllib.error
 import urllib.request
 
@@ -45,112 +43,105 @@ load_env()
 MODEL_PROVIDER = (os.environ.get("MODEL_PROVIDER") or "fake").strip().lower()
 MODEL_NAME = (os.environ.get("MODEL_NAME") or "").strip()
 API_KEY = (os.environ.get("API_KEY") or "").strip()
-GROQ_API_KEY = (os.environ.get("GROQ_API_KEY") or "").strip()
-OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
-GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 
-def call_openrouter(system: str, user: str) -> dict:
-    """Gọi OpenRouter theo API tương thích OpenAI, trả text và token thực từ usage."""
-    if not API_KEY:
-        raise RuntimeError("Thiếu API_KEY trong .env để gọi OpenRouter")
-    if not MODEL_NAME:
-        raise RuntimeError("Thiếu MODEL_NAME trong .env (ví dụ google/gemma-4-31b-it:free)")
-
-    messages = ([{"role": "system", "content": system}] if system else [])
-    messages.append({"role": "user", "content": user})
-    body = json.dumps({"model": MODEL_NAME, "messages": messages}).encode("utf-8")
-    request = urllib.request.Request(
-        OPENROUTER_URL,
-        data=body,
-        method="POST",
-        headers={
-            "Authorization": "Bearer " + API_KEY,
-            "Content-Type": "application/json",
-            "HTTP-Referer": "https://github.com/tandat411/K5-Day15-L3A-LT2D",
-            "X-Title": "LT2D schedule assistant",
-        },
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=90) as response:
-            data = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as error:
-        detail = error.read().decode("utf-8", "replace")[:500]
-        raise RuntimeError("OpenRouter HTTP %d: %s" % (error.code, detail)) from error
-    except (urllib.error.URLError, TimeoutError) as error:
-        raise RuntimeError("Không kết nối được OpenRouter: %s" % error) from error
-
-    try:
-        text = data["choices"][0]["message"]["content"]
-        usage = data["usage"]
-        tokens_in = int(usage["prompt_tokens"])
-        tokens_out = int(usage["completion_tokens"])
-    except (KeyError, IndexError, TypeError, ValueError) as error:
-        raise RuntimeError("OpenRouter trả phản hồi thiếu text hoặc usage token") from error
-    if not isinstance(text, str):
-        raise RuntimeError("OpenRouter trả nội dung không phải văn bản")
-    return {"text": text, "tokens_in": tokens_in, "tokens_out": tokens_out}
+SHOW_RAW = False   # đổi thành True để in nguyên phản hồi của API khi cần tìm tên trường
+MAX_TOKENS = int(os.environ.get("MAX_TOKENS") or 1500)
 
 
-def call_groq(system: str, user: str) -> dict:
-    """Gọi Groq bằng chat completions API tương thích OpenAI."""
-    if not GROQ_API_KEY:
-        raise RuntimeError("Thiếu GROQ_API_KEY trong .env để gọi Groq")
-    if not MODEL_NAME:
-        raise RuntimeError("Thiếu MODEL_NAME trong .env (ví dụ openai/gpt-oss-120b)")
-
-    messages = ([{"role": "system", "content": system}] if system else [])
-    messages.append({"role": "user", "content": user})
-    body = json.dumps({"model": MODEL_NAME, "messages": messages}).encode("utf-8")
-    request = urllib.request.Request(
-        GROQ_URL,
-        data=body,
-        method="POST",
-        headers={
-            "Authorization": "Bearer " + GROQ_API_KEY,
-            "Content-Type": "application/json",
-            # Cloudflare có thể chặn User-Agent mặc định Python-urllib (HTTP 403 / 1010).
-            # Dùng nhận diện ứng dụng minh bạch, không giả lập trình duyệt.
-            "User-Agent": "LT2D-schedule-assistant/1.0",
-        },
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=90) as response:
-            data = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as error:
-        detail = error.read().decode("utf-8", "replace")[:500]
-        raise RuntimeError("Groq HTTP %d: %s" % (error.code, detail)) from error
-    except (urllib.error.URLError, TimeoutError) as error:
-        raise RuntimeError("Không kết nối được Groq: %s" % error) from error
-
-    try:
-        text = data["choices"][0]["message"]["content"]
-        usage = data["usage"]
-        tokens_in = int(usage["prompt_tokens"])
-        tokens_out = int(usage["completion_tokens"])
-    except (KeyError, IndexError, TypeError, ValueError) as error:
-        raise RuntimeError("Groq trả phản hồi thiếu text hoặc usage token") from error
-    if not isinstance(text, str):
-        raise RuntimeError("Groq trả nội dung không phải văn bản")
-    return {"text": text, "tokens_in": tokens_in, "tokens_out": tokens_out}
+def post_json(url, headers, body, timeout=90):
+    """Gửi POST JSON, trả về JSON phản hồi. Chỉ dùng thư viện chuẩn (urllib)."""
+    req = urllib.request.Request(
+        url, data=json.dumps(body).encode("utf-8"), method="POST",
+        headers=dict({"Content-Type": "application/json"}, **headers))
+    # Lỗi tạm thời của nhà cung cấp (429 hết lượt / phút, 500, 503 quá tải): thử lại sau 5 → 10 → 20 giây.
+    # Chỉ làm lời gọi bền hơn, không đổi nội dung câu trả lời. Lỗi khác (sai key, 400…) báo ngay.
+    for lan, cho in enumerate((5, 10, 20, None)):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 500, 503) and cho is not None:
+                time.sleep(cho)
+                continue
+            raise RuntimeError("HTTP %d: %s" % (e.code, e.read().decode("utf-8", "replace")[:300]))
+    if SHOW_RAW:
+        print(json.dumps(data, ensure_ascii=False, indent=2)[:3000])
+    return data
 
 
 @model_call
 def call_model(system: str, user: str) -> dict:
-    if MODEL_PROVIDER == "fake":
+    if MODEL_PROVIDER == "fake":              # nhánh fake của khung — giữ nguyên
         last = (user.strip().splitlines() or [""])[-1]
         return {"text": "[câu trả lời giả — chưa nối model] " + last[:60], "model": "fake", "tokens_in": 0, "tokens_out": 0}
+    if not API_KEY and MODEL_PROVIDER != "ollama":
+        raise RuntimeError("MODEL_PROVIDER=%s nhưng .env chưa có API_KEY" % MODEL_PROVIDER)
+    if not MODEL_NAME:
+        raise RuntimeError("MODEL_PROVIDER=%s nhưng .env chưa có MODEL_NAME" % MODEL_PROVIDER)
+    if MODEL_PROVIDER == "openai":
+        r = call_openai(system, user)
+    elif MODEL_PROVIDER == "anthropic":
+        r = call_claude(system, user)
+    elif MODEL_PROVIDER == "gemini":
+        r = call_gemini(system, user)
+    elif MODEL_PROVIDER == "ollama":
+        r = call_ollama(system, user)
+    else:
+        raise RuntimeError("MODEL_PROVIDER=%s chưa hỗ trợ (dùng: openai, anthropic, gemini, ollama, fake)" % MODEL_PROVIDER)
+    return {"text": r["text"], "model": MODEL_NAME,
+            "tokens_in": int(r["tokens_in"]), "tokens_out": int(r["tokens_out"])}
 
-    if MODEL_PROVIDER == "openrouter":
-        result = call_openrouter(system, user)
-        return {"text": result["text"], "model": MODEL_NAME,
-                "tokens_in": result["tokens_in"], "tokens_out": result["tokens_out"]}
 
-    if MODEL_PROVIDER == "groq":
-        result = call_groq(system, user)
-        return {"text": result["text"], "model": MODEL_NAME,
-                "tokens_in": result["tokens_in"], "tokens_out": result["tokens_out"]}
+URL_OPENAI = os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1/chat/completions"
 
-    raise NotImplementedError(
-        "chưa hỗ trợ MODEL_PROVIDER=%s trong codebase/ai.py — xem docs/connect-model.md"
-        % MODEL_PROVIDER)
+
+def call_openai(system, user):
+    """OpenAI (hoặc API cùng định dạng, đổi OPENAI_BASE_URL). completion_tokens đã gồm token suy luận."""
+    messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": user}]
+    data = post_json(URL_OPENAI, {"Authorization": "Bearer " + API_KEY},
+                     {"model": MODEL_NAME, "messages": messages})
+    u = data["usage"]
+    return {"text": data["choices"][0]["message"]["content"],
+            "tokens_in": u["prompt_tokens"], "tokens_out": u["completion_tokens"]}
+
+
+URL_CLAUDE = "https://api.anthropic.com/v1/messages"
+
+
+def call_claude(system, user):
+    data = post_json(URL_CLAUDE,
+                     {"x-api-key": API_KEY, "anthropic-version": "2023-06-01"},
+                     {"model": MODEL_NAME, "max_tokens": MAX_TOKENS, "system": system or "",
+                      "messages": [{"role": "user", "content": user}]})
+    text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
+    u = data["usage"]
+    return {"text": text, "tokens_in": u["input_tokens"], "tokens_out": u["output_tokens"]}
+
+
+URL_GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent"
+
+
+def call_gemini(system, user):
+    """Google Gemini (REST generateContent). Token ra = candidates + thoughts (token suy nghĩ, nếu có).
+    Chưa chạy thử với key thật — lần đầu nên bật SHOW_RAW = True để kiểm tên trường."""
+    body = {"contents": [{"role": "user", "parts": [{"text": user}]}]}
+    if system:
+        body["system_instruction"] = {"parts": [{"text": system}]}
+    data = post_json(URL_GEMINI % MODEL_NAME, {"x-goog-api-key": API_KEY}, body)
+    parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+    text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+    u = data.get("usageMetadata", {})
+    return {"text": text, "tokens_in": u.get("promptTokenCount", 0),
+            "tokens_out": u.get("candidatesTokenCount", 0) + u.get("thoughtsTokenCount", 0)}
+
+
+URL_OLLAMA = "http://localhost:11434/api/chat"
+
+
+def call_ollama(system, user):
+    messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": user}]
+    data = post_json(URL_OLLAMA, {}, {"model": MODEL_NAME, "messages": messages, "stream": False}, timeout=300)
+    return {"text": data["message"]["content"],
+            "tokens_in": data.get("prompt_eval_count", 0), "tokens_out": data.get("eval_count", 0)}

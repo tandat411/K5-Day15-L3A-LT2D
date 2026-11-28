@@ -108,14 +108,16 @@ Nhóm dùng stack khác (Node, Streamlit, notebook…): sửa hàm `run_app()` t
 
 | Thành phần | Thật / Giả | Ghi chú |
 |---|---|---|
-| Lời gọi AI ở quyết định trung tâm | **Thật** (bắt buộc từ CP3) | Model: ____ |
+| Lời gọi AI ở quyết định trung tâm | **Thật** (bắt buộc từ CP3) | Model: `gemini-3.5-flash-lite` (Google Gemini API, `codebase/ai.py`) |
 |  |  |  |
 
 ## Dùng AI vào việc gì
 
 2–3 dòng (bắt buộc): nhóm dùng công cụ AI nào để làm gì, người kiểm lại phần nào. Chi tiết: [docs/ai-usage.md](docs/ai-usage.md). Coding agent đọc [AGENTS.md](AGENTS.md).
 
-____
+- **Claude Code (coding agent):** tổng hợp đề, đào data khám phá, soạn khảo sát, dựng data mẫu và bộ câu thử, viết spec, viết luồng agent (`codebase/`) và web app (`codebase/web/`). Chạy `eval` / `simulate` và **chấm nháp cột `pass`** của `run-2`, `run-6` (mỗi dòng ghi lý do, nhãn "[AI chấm, cần người kiểm]").
+- **Gemini `gemini-3.5-flash-lite`:** model chạy trong bản chạy thử (bước 5 của luồng §4) và trong web app (Hỏi lịch, đọc ảnh lịch, gợi ý bài học trước).
+- **Người kiểm:** nhóm kiểm và quyết định mọi số liệu, bằng chứng và cột `pass`; câu chữ khảo sát / phỏng vấn do người trả lời thật, không do AI viết.
 
 ## File mẫu — điền ở bước nào
 

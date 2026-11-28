@@ -1,44 +1,58 @@
 # Mô phỏng chi phí khi đưa trợ lý lịch vào sử dụng.
 # Lượt benchmark đo token trên Groq openai/gpt-oss-120b; giá bên dưới là giá API công bố,
 # không phải khoản đã trả trong lượt dùng hạn mức miễn phí.
+# Mô phỏng chi phí khi đưa trợ lý lịch vào sử dụng.
+# Lượt benchmark đo token trên Groq openai/gpt-oss-120b; giá bên dưới là giá API công bố,
+# không phải khoản đã trả trong lượt dùng hạn mức miễn phí.
 
-sessions: 50
-seed: 42
+sessions: 50 # số phiên mô phỏng — bản nộp ≥50
+seed: 42 # giữ cố định để chạy lại ra cùng chuỗi phiên
 
-users:
-  low: 360 # chỉ L3A
-  base: 721 # L3A + L3B
-  high: 1083 # cả 4 lớp; kịch bản mở rộng
-  source: "data_that: data/DATA_CARD.md ghi L3A 360, L3B 361, L2A 220, L2B 142; low là L3A, base là L3A+L3B, high là cả 4 lớp."
+users: # số người dùng thật nếu đưa vào dùng — 3 kịch bản, ở quy mô thật của sản phẩm
+  # track A: khoá học · track B–F: người dùng của sản phẩm / nhóm nhắm tới, nguồn công khai có link
+  low: 300
+  base: 700
+  high: 1000
+  source: "Cơ sở: lớp L3 hơn 700 học viên (guide 4.2 của BTC); thấp 300, cao 1.000: (tự ước tính). Cả 4 lớp: 1.083 học viên (data/DATA_CARD.md)"
 
 personas:
+personas:
   - name: dung_it
-    share: 0.5
-    uses_per_month: 4
-    turns_per_session: 1
-    source: "(tự ước tính) tần suất và tỷ trọng chưa được khảo sát; dùng 4 phiên/tháng làm kịch bản thưa."
+    share: 0.5 # tỉ lệ người dùng kiểu này
+    uses_per_month: 4 # số phiên / người / tháng
+    turns_per_session: 1 # số lượt hỏi trong một phiên
+    source: "(tự ước tính) — vẫn là số mẫu của khung, nhóm chưa có phỏng vấn / khảo sát về tần suất hỏi"
   - name: dung_vua
     share: 0.3
     uses_per_month: 10
-    turns_per_session: 2
-    source: "(tự ước tính) tần suất, tỷ trọng và lượt hỏi tiếp; kịch bản dùng vừa."
+    turns_per_session: 3
+    source: "(tự ước tính) — số mẫu của khung, chưa có nguồn"
   - name: dung_nhieu
     share: 0.2
-    uses_per_month: 22
-    turns_per_session: 3
-    source: "(tự ước tính) tần suất, tỷ trọng và lượt hỏi tiếp; 22 phiên/tháng lấy trần theo 22 ngày học trong giai đoạn trên lịch BTC."
+    uses_per_month: 20
+    turns_per_session: 5
+    source: "(tự ước tính) — số mẫu của khung; trần tham khảo: 22 ngày học / tháng (data_that, spec.md §8)"
+# Mỗi lượt hỏi lấy ngẫu nhiên một đầu vào trong eval/benchmark.csv (type thuong và kho).
+# Persona hỏi kiểu riêng: thêm vào persona đó
+#     types: [thuong, kho, tu_choi]
+# hoặc
+#     inputs: ["câu hỏi kiểu 1", "câu hỏi kiểu 2"]
 
-# USD / 1 triệu token; đo trên gpt-oss-120b, tính thêm kịch bản model nhẹ hơn.
-prices:
-  - model: openai/gpt-oss-20b
-    input: 0.075
-    output: 0.30
-    source: "Groq model pricing: https://console.groq.com/docs/model/openai/gpt-oss-20b · kiểm tra 28/11/2026."
-  - model: openai/gpt-oss-120b
-    input: 0.15
-    output: 0.60
-    source: "Groq model pricing: https://console.groq.com/docs/model/openai/gpt-oss-120b · kiểm tra 28/11/2026."
+prices: # USD / 1 triệu token — chép từ further-reading/model-prices.md của repo đề. ≥2 mức model
+  - model: gemini-3.5-flash-lite # model dùng để đo token (codebase/.env)
+    input: 0.30
+    output: 2.50
+    source: "further-reading/model-prices.md (BTC tra https://ai.google.dev/gemini-api/docs/pricing · 25/11/2026)"
+  - model: gemini-3.1-flash-lite
+    input: 0.25
+    output: 1.50
+    source: "further-reading/model-prices.md (BTC tra https://ai.google.dev/gemini-api/docs/pricing · 25/11/2026)"
+  - model: gemini-4-hydrogen
+    input: 1.50
+    output: 7.50
+    source: "further-reading/model-prices.md (BTC tra https://ai.google.dev/gemini-api/docs/pricing · 25/11/2026)"
 
+usd_to_vnd:
 usd_to_vnd:
   rate:
   source:
