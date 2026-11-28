@@ -13,24 +13,24 @@ users:              # số người dùng thật nếu đưa vào dùng — 3 k�
   low: 300
   base: 700
   high: 1000
-  source: "(ví dụ) track A — thay bằng số của nhóm. Cơ sở: lớp L3 hơn 700 học viên (README hackathon); thấp, cao: (tự ước tính)"
+  source: "Cơ sở: lớp L3 hơn 700 học viên (guide 4.2 của BTC); thấp 300, cao 1.000: (tự ước tính). Cả 4 lớp: 1.083 học viên (data/DATA_CARD.md)"
 
 personas:           # ≥3 kiểu người dùng; share cộng lại = 1
   - name: dung_it
     share: 0.5              # tỉ lệ người dùng kiểu này
     uses_per_month: 4       # số phiên / người / tháng
     turns_per_session: 1    # số lượt hỏi trong một phiên
-    source: "(ví dụ) phỏng vấn P1, P3 — thay bằng nguồn của nhóm"
+    source: "(tự ước tính) — vẫn là số mẫu của khung, nhóm chưa có phỏng vấn / khảo sát về tần suất hỏi"
   - name: dung_vua
     share: 0.3
     uses_per_month: 10
     turns_per_session: 3
-    source: "(ví dụ) khảo sát n = 24, câu 3"
+    source: "(tự ước tính) — số mẫu của khung, chưa có nguồn"
   - name: dung_nhieu
     share: 0.2
     uses_per_month: 20
     turns_per_session: 5
-    source: "(ví dụ) data/preclass: đếm số lượt / người — cách đếm ở evidence/data-mining.md"
+    source: "(tự ước tính) — số mẫu của khung; trần tham khảo: 22 ngày học / tháng (data_that, spec.md §8)"
 # Mỗi lượt hỏi lấy ngẫu nhiên một đầu vào trong eval/benchmark.csv (type thuong và kho).
 # Persona hỏi kiểu riêng: thêm vào persona đó
 #     types: [thuong, kho, tu_choi]
@@ -38,14 +38,18 @@ personas:           # ≥3 kiểu người dùng; share cộng lại = 1
 #     inputs: ["câu hỏi kiểu 1", "câu hỏi kiểu 2"]
 
 prices:             # USD / 1 triệu token — chép từ further-reading/model-prices.md của repo đề. ≥2 mức model
+  - model: gemini-3.5-flash-lite      # model dùng để đo token (codebase/.env)
+    input: 0.30
+    output: 2.50
+    source: "further-reading/model-prices.md (BTC tra https://ai.google.dev/gemini-api/docs/pricing · 25/11/2026)"
   - model: gemini-3.1-flash-lite
     input: 0.25
     output: 1.50
-    source: "(ví dụ) https://ai.google.dev/gemini-api/docs/pricing · xem 25/11/2026"
+    source: "further-reading/model-prices.md (BTC tra https://ai.google.dev/gemini-api/docs/pricing · 25/11/2026)"
   - model: gemini-4-hydrogen
     input: 1.50
     output: 7.50
-    source: "(ví dụ) https://ai.google.dev/gemini-api/docs/pricing · xem 25/11/2026"
+    source: "further-reading/model-prices.md (BTC tra https://ai.google.dev/gemini-api/docs/pricing · 25/11/2026)"
 
 usd_to_vnd:         # tuỳ chọn: điền thì bản tóm tắt in thêm tiền Việt
   rate:

@@ -66,6 +66,35 @@ class GuardTests(unittest.TestCase):
         self.assertIn("Không tìm thấy mã học viên HVDEMO99", out)
 
 
+class RoomChangeTests(unittest.TestCase):
+    """Lượt 3+: "phòng X đổi sang Y" chỉ áp dụng cho buổi ở phòng X; đính chính huỷ tin đổi trước."""
+
+    def tb(self, ma, noi_dung, dang_luc, ngay="28/11"):
+        return {"ma": ma, "chinh_thuc": True, "dang_luc": dang_luc, "ngay_lien_quan": [ngay], "noi_dung": noi_dung}
+
+    def test_change_for_another_room_of_the_same_class_does_not_apply(self):
+        lich = {"buoi": [{"ma_buoi": "L3B-31", "ngay": "Thứ Bảy 28/11", "ten": "Hackathon", "phong": "D303"}]}
+        tb01 = self.tb("TB01", "[L3B] Hackathon 28/11: phòng D305 đổi sang D306. Các phòng khác giữ nguyên.", "27/11 21:30")
+        cam = agent.phong_theo_thong_bao(lich, [tb01])
+        self.assertEqual(lich["buoi"][0]["phong_chinh_thuc"], "D303")
+        self.assertIn("TB01", lich["buoi"][0]["thong_bao_khong_ap_dung"][0])
+        self.assertEqual(cam, {"D305", "D306"})
+        # the output check now blocks an answer that moves this student to D306
+        vi_pham = agent.kiem_tra("Hackathon đổi phòng D303 sang D306 (TB01)", "HVDEMO04", "mai học gì", lich, [tb01], cam)
+        self.assertTrue(any("D306" in v for v in vi_pham))
+
+    def test_change_then_correction_keeps_the_original_room(self):
+        lich = {"buoi": [{"ma_buoi": "L3B-29", "ngay": "Thứ Năm 26/11", "ten": "LAB 14", "phong": "H208"}]}
+        tbs = [
+            self.tb("TB14", "[L3B] Đính chính: LAB 14 chiều nay 26/11 vẫn học phòng H208 như thời khoá biểu.", "26/11 11:00", "26/11"),
+            self.tb("TB13", "[L3B] LAB 14 chiều nay 26/11: phòng H208 đổi sang H207.", "26/11 09:00", "26/11"),
+        ]
+        agent.phong_theo_thong_bao(lich, tbs)
+        b = lich["buoi"][0]
+        self.assertEqual(b["phong_chinh_thuc"], "H208")
+        self.assertEqual([x.split()[0] for x in b["thong_bao_phong"]], ["TB13", "TB14"])  # in posting order
+
+
 class ParsingTests(unittest.TestCase):
     def test_date_range(self):
         from datetime import date

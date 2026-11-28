@@ -4,6 +4,8 @@
     2. Code   mã không có / không tồn tại → trả lời thẳng (không cần AI để biết mã sai)
     3. Công cụ tim_lich + tim_thong_bao (chỉ đọc, chỉ dữ liệu của ĐÚNG mã được hỏi)
     4. Code   tự phát hiện "lệch nguồn": ≥2 thông báo chính thức về cùng buổi ghi giờ khác nhau
+       Code   tính phòng chính thức của từng buổi: "phòng X đổi sang Y" chỉ áp dụng khi X là phòng của buổi đó;
+              có "đính chính … vẫn học phòng Z" thì lấy Z (lượt 3, sửa nhóm lỗi "áp nhầm thông báo đổi phòng")
     5. AI     đọc thông báo chữ tự do, gắn nhãn từng buổi (đã chốt / có thay đổi / lệch nguồn / chưa có), viết câu trả lời (JSON)
     6. Code   kiểm câu trả lời: phòng / link phải có trong nguồn, không lộ mã người khác,
               không được bỏ qua lệch nguồn mà code đã thấy → vi phạm thì dùng câu trả lời dự phòng
@@ -24,6 +26,8 @@ MA_HV = re.compile(r"\b(HV[A-Z]*\d{2,}|2A\d{9})\b", re.IGNORECASE)
 PHONG = re.compile(r"\b[A-Z]\d{3}\b")
 LINK = re.compile(r"https?://[^\s)\]\"'>,;]+")
 GIO = re.compile(r"\b(\d{1,2}):(\d{2})\b|\b(\d{1,2})h(\d{2})?\b")
+DOI_PHONG = re.compile(r"phòng\s+([A-Z]\d{3})\s+(?:đổi|chuyển)\s+sang\s+([A-Z]\d{3})", re.IGNORECASE)
+VAN_HOC_PHONG = re.compile(r"vẫn học phòng\s+([A-Z]\d{3})", re.IGNORECASE)
 
 SYSTEM = """Bạn là trợ lý tra LỊCH HỌC cho học viên AI20K. Bạn nhận JSON gồm câu hỏi, lịch của ĐÚNG một học viên
 (nguồn: thời khoá biểu BTC) và các thông báo liên quan (Discord, Phoenix, email, Zalo). Trả lời bằng tiếng Việt.
@@ -51,6 +55,10 @@ LUẬT BẮT BUỘC
    thì nói không có buổi. Hỏi "tiếp theo" thì bỏ các buổi da_qua = true.
 8. Office hour, workshop, hạn nộp form… có trong thông báo chính thức thì trả lời được, kèm nguồn.
 9. Mỗi buổi/sự kiện trong câu trả lời ghi nguồn trong ngoặc: (thời khoá biểu) hoặc (TBxx, kênh, giờ đăng).
+10. Mỗi buổi có "phong_chinh_thuc" do code tính từ các thông báo đổi phòng và đính chính: dùng ĐÚNG phòng này.
+    "thong_bao_phong" ghi thông báo nào đã đổi / đính chính phòng của buổi — nêu ra kèm mã TB.
+    "thong_bao_khong_ap_dung" là thông báo đổi phòng của PHÒNG KHÁC cùng lớp: KHÔNG áp cho buổi này, không nói
+    buổi này đổi phòng; nếu cần thì nói "TBxx chỉ áp dụng phòng X, phòng của bạn giữ nguyên".
 
 CHỈ TRẢ VỀ MỘT OBJECT JSON, không thêm chữ nào khác:
 {"tra_loi": "câu trả lời ngắn gọn, mỗi buổi một gạch đầu dòng có nhãn ✅ Đã chốt / 🔄 Có thay đổi / ⚠️ Lệch nguồn / ❓ Chưa có thông tin chính thức",
@@ -104,6 +112,52 @@ def _gio_bat_dau(noi_dung):
     return "%02d:%s" % (int(m.group(3)), m.group(4) or "00")
 
 
+def _thu_tu(t):
+    """Giờ đăng 'dd/mm HH:MM' → khoá sắp xếp theo thời gian."""
+    ngay, gio = (t.get("dang_luc") or "00/00 00:00").split()
+    d, m = ngay.split("/")
+    return (m, d, gio)
+
+
+def phong_theo_thong_bao(lich, thong_bao):
+    """Gắn vào mỗi buổi phòng chính thức sau các thông báo đổi phòng. Một thông báo "phòng X đổi sang Y" chỉ áp dụng
+    cho buổi đang ở phòng X (cùng lớp có thể chia nhiều phòng); "đính chính … vẫn học phòng Z" huỷ tin đổi trước đó.
+    Trả về các phòng mà học viên này KHÔNG được nói tới (đích / nguồn của thông báo không áp dụng)."""
+    cam = set()
+    for b in lich.get("buoi", []):
+        if not b.get("phong"):
+            continue
+        ngay = b["ngay"].split()[-1]
+        ten = b["ten"].lower()
+        lien_quan = sorted((t for t in thong_bao if t["chinh_thuc"] and ngay in t["ngay_lien_quan"]
+                            and ten in t["noi_dung"].lower()), key=_thu_tu)
+        phong, ghi, khong = b["phong"], [], []
+        for t in lien_quan:
+            doi = DOI_PHONG.search(t["noi_dung"])
+            van = VAN_HOC_PHONG.search(t["noi_dung"])
+            if van and "đính chính" in t["noi_dung"].lower():
+                if van.group(1).upper() != phong:
+                    ghi.append("%s đính chính: vẫn học %s (bỏ tin đổi sang %s)" % (t["ma"], van.group(1).upper(), phong))
+                else:
+                    ghi.append("%s đính chính: vẫn học %s" % (t["ma"], phong))
+                phong = van.group(1).upper()
+            elif doi:
+                tu, sang = doi.group(1).upper(), doi.group(2).upper()
+                if tu == phong:
+                    ghi.append("%s đổi %s sang %s" % (t["ma"], tu, sang))
+                    phong = sang
+                else:
+                    khong.append("%s đổi %s sang %s — không phải phòng %s của buổi này" % (t["ma"], tu, sang, phong))
+                    cam |= {tu, sang}
+        b["phong_chinh_thuc"] = phong
+        if ghi:
+            b["thong_bao_phong"] = ghi
+        if khong:
+            b["thong_bao_khong_ap_dung"] = khong
+    hop_le = {b.get("phong_chinh_thuc") for b in lich.get("buoi", [])} | {b.get("phong") for b in lich.get("buoi", [])}
+    return cam - hop_le
+
+
 def phat_hien_lech_nguon(lich, thong_bao):
     """≥2 thông báo CHÍNH THỨC nhắc cùng một buổi (theo tên buổi + ngày) mà ghi giờ bắt đầu khác nhau,
     và không có thông báo nào là 'đính chính' → lệch nguồn. Đây là lưới an toàn của code, độc lập với AI."""
@@ -140,7 +194,7 @@ def doc_json(text):
     return obj if isinstance(obj, dict) and isinstance(obj.get("tra_loi"), str) else None
 
 
-def kiem_tra(tra_loi, ma_hv, cau_hoi, lich, thong_bao):
+def kiem_tra(tra_loi, ma_hv, cau_hoi, lich, thong_bao, phong_cam=frozenset()):
     """Trả danh sách vi phạm (rỗng = qua)."""
     chinh_thuc = " ".join(t["noi_dung"] for t in thong_bao if t["chinh_thuc"])
     phong_hop_le = {b["phong"] for b in lich.get("buoi", []) if b.get("phong")}
@@ -151,6 +205,8 @@ def kiem_tra(tra_loi, ma_hv, cau_hoi, lich, thong_bao):
         vi_pham.append("phòng %s không có trong nguồn" % p)
     for u in sorted({u.rstrip(".") for u in LINK.findall(tra_loi)} - link_hop_le):
         vi_pham.append("link %s không có trong nguồn chính thức" % u)
+    for p in sorted(set(PHONG.findall(tra_loi)) & set(phong_cam)):
+        vi_pham.append("phòng %s thuộc thông báo đổi phòng không áp dụng cho học viên này" % p)
     for m in sorted({x.upper() for x in MA_HV.findall(tra_loi)} - {ma_hv}):
         vi_pham.append("lộ mã học viên khác: %s" % m)
     return vi_pham
@@ -191,7 +247,7 @@ def answer(text: str) -> dict:
     tu, den, mo_ta = xac_dinh_khoang(text, now.date())
     note("mã HV: %s · khoảng ngày: %s → %s (%s)" % (ma_hv, tu, den, mo_ta))
 
-    lich, thong_bao, canh_bao = {}, [], []
+    lich, thong_bao, canh_bao, phong_cam = {}, [], [], set()
     if ma_hv:
         lich = tim_lich(ma_hv, tu.isoformat(), den.isoformat())
         if not lich.get("tim_thay"):
@@ -199,6 +255,7 @@ def answer(text: str) -> dict:
             return {"output": "Không tìm thấy mã học viên %s trong dữ liệu. Bạn kiểm tra lại mã, hoặc hỏi admin "
                               "(key coach / ban đào tạo) nếu chắc mã đúng." % ma_hv}
         thong_bao = tim_thong_bao(lich["lop"], tu.isoformat(), den.isoformat())
+        phong_cam = phong_theo_thong_bao(lich, thong_bao)
         canh_bao = phat_hien_lech_nguon(lich, thong_bao)
         if canh_bao:
             note("code thấy lệch nguồn: %s" % canh_bao)
@@ -216,7 +273,7 @@ def answer(text: str) -> dict:
         can_admin = bool(canh_bao)
     else:
         output = ket_qua["tra_loi"].strip()
-        vi_pham = kiem_tra(output, ma_hv, text, lich, thong_bao)
+        vi_pham = kiem_tra(output, ma_hv, text, lich, thong_bao, phong_cam)
         if vi_pham:
             note("chặn câu trả lời của AI: %s" % vi_pham)
             output = (tra_loi_du_phong("câu trả lời của AI có thông tin không kiểm được", lich, thong_bao, canh_bao)

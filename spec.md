@@ -245,20 +245,20 @@ flowchart TD
   - Chuẩn viết theo **tỉ lệ**. Nếu sau CP2 có **thêm** câu thử (ví dụ câu nguyên văn từ phỏng vấn), vẫn tính ≥ 85% trên toàn bộ. Câu đã có thì không xoá, không sửa `expected`.
   - Một câu "qua" khi output thoả **cột `pass_criterion`** của câu đó. Người chấm điền 1 hoặc 0 vào cột `pass`, theo định nghĩa trong `eval/metric_spec.yaml`.
   - **Người thứ hai chấm thử 5 output:** chưa làm, làm sau lượt 1, trước CP3. Cần khớp ≥4/5 và ghi vào `eval/README.md`.
-- Kết quả: lượt 1 __/__ (__%) · lượt 2 __/__ (__%) — run ID: __ / __ → chi tiết `eval/report.md`, hồ sơ `eval/README.md`.
+- Kết quả: lượt 1 22/30 (73%) · lượt 2 27/30 (90%) — run ID: `run-2@20261128-153858` / `run-6@20261128-161846` → **chưa đạt chuẩn** (tu_choi 5/6, nhóm `khong_khang_dinh_khi_chua_chac` 5/6). Chi tiết `eval/report.md`, hồ sơ `eval/README.md`. Cột `pass` do coding agent chấm nháp, nhóm cần kiểm lại; chạy sau mốc CP3/CP4.
 
 ## §8. Chi phí khi dùng thật *(guide 4.2)*
 
-- Persona + giá: `cost/personas.yaml` · lượt mô phỏng: `cost/simulate-__.csv` (__ phiên).
+- Persona + giá: `cost/personas.yaml` (persona: *(tự ước tính)*, số mẫu của khung) · lượt mô phỏng: `cost/simulate-2.csv` (50 phiên, 0 lỗi, run ID `simulate-2@20261128-162411`).
 - **Persona dự kiến:**
   - Xem lịch mỗi tối: tối đa 22 lần / tháng *(data_that: số ngày học)*.
   - Chỉ hỏi khi có thay đổi *(chờ khảo sát)*.
   - Admin dán và duyệt thông báo *(chờ phỏng vấn)*.
 - **Quy mô:** 1.083 học viên cả 4 lớp *(data_that)*; lớp L3 hơn 700 *(guide 4.2)*.
 - Mỗi câu hỏi gọi model 1 lần, input gồm lịch trong ngày và thông báo liên quan.
-- Chi phí / task thành công: __ (model __) · __ (model __).
-- Chi phí / tháng ở quy mô thật: thấp __ · cơ sở __ · cao __ → chi tiết `cost/cost-estimate.md`.
-- So với impact / người / tháng (§2): __.
+- Chi phí / task thành công (tỉ lệ đạt 90% từ `run-6`): $0.0029 (model `gemini-3.5-flash-lite`, đang dùng) · $0.0021 (`gemini-3.1-flash-lite`) · $0.0118 (`gemini-4-hydrogen`).
+- Chi phí / tháng ở quy mô thật (model đang dùng): thấp $9.84 (300 người) · cơ sở $22.95 (700) · cao $32.79 (1.000) → chi tiết `cost/cost-estimate.md`.
+- So với impact / người / tháng (§2): $0.0328 / người / tháng để giảm khoảng 3,8 lần lỡ hoặc nhầm lịch / người / tháng *(tự ước tính)* → phần model rẻ, **đáng làm**; chi phí thật nằm ở hosting và giờ công admin duyệt (chưa ước tính).
 
 ## §9. Rủi ro & an toàn
 
@@ -292,15 +292,25 @@ flowchart TD
 
 | Thời điểm | Đổi gì | Vì sao (trỏ về câu thử / lỗi / bằng chứng nào) |
 |---|---|---|
-| 27/11 tối (__:__) | Thêm câu thử B28–B30 (nguồn `nguoi_dung`). Không sửa hay xoá câu cũ, không đổi metric hay chuẩn "đạt" | Khảo sát đợt 1 (n = 11) cho thấy 3 tình huống chưa có trong bộ câu thử: xem phải bản cũ, thông báo trôi trên Discord, lỡ buổi lab |
-| 27/11 tối (__:__) | Viết luồng thật theo sơ đồ §4 trong `codebase/` (thay khung mẫu), thêm `codebase/test_agent.py`. Không đổi câu thử, metric hay chuẩn "đạt" | Spec §4; bản CP2 mới chạy được khung mẫu |
-| 27/11 tối (__:__) | §1, §2: điền số khảo sát đợt 1; §A.4: bỏ Zalo OA, chuyển kênh chính sang web app cài lên điện thoại (PWA) | `evidence/summary.md`: câu 12 có 9/11 muốn mobile app; chỉ 2/11 phải xem ≥2 nơi cho giờ và phòng, nên đổi trọng tâm sang thay đổi sát giờ |
+| 27/11 19:22 (commit `31f7000`) | Thêm câu thử B28–B30 (nguồn `nguoi_dung`). Không sửa hay xoá câu cũ, không đổi metric hay chuẩn "đạt" | Khảo sát đợt 1 (n = 11) cho thấy 3 tình huống chưa có trong bộ câu thử: xem phải bản cũ, thông báo trôi trên Discord, lỡ buổi lab |
+| 27/11 23:50 (commit `67e073e`) | Viết luồng thật theo sơ đồ §4 trong `codebase/` (thay khung mẫu), thêm `codebase/test_agent.py`. Không đổi câu thử, metric hay chuẩn "đạt" | Spec §4; bản CP2 mới chạy được khung mẫu |
+| 27/11 19:22 (commit `31f7000`) | §1, §2: điền số khảo sát đợt 1; §A.4: bỏ Zalo OA, chuyển kênh chính sang web app cài lên điện thoại (PWA) | `evidence/summary.md`: câu 12 có 9/11 muốn mobile app; chỉ 2/11 phải xem ≥2 nơi cho giờ và phòng, nên đổi trọng tâm sang thay đổi sát giờ |
 
 **Sau CP4 (đến 23:59 Thứ Bảy 28/11)**
 
-| Thời điểm | Đổi gì | Vì sao |
+| Thời điểm | Đổi gì | Vì sao (trỏ về câu thử / lỗi / bằng chứng nào) |
 |---|---|---|
-|  |  |  |
+| 28/11 15:37 | Nối model thật cho bản chạy thử: `.env` gốc dùng `gemini-3.5-flash-lite` (key chỉ ở `.env`, không commit). `eval --try` có token > 0 | Bắt buộc từ CP3 (README "Trước CP3") |
+| 28/11 15:37–15:39 | Chạy `run-1` (5 câu lỗi 429 → giữ nguyên, không chấm) và `run-2` (lượt 1: 22/30, 73%) | Lượt 1 của `eval/report.md`; lỗi 429 do gói miễn phí giới hạn lượt / phút |
+| 28/11 15:45–15:58 | `simulate --try` (10 phiên) và `simulate-1` (50 phiên, bản trước khi sửa, tỉ lệ đạt từ `run-2`) | Bước 4.2 |
+| 28/11 ~15:50 | **Một lần cải tiến** (`codebase/agent.py`): code tính phòng chính thức từng buổi — "phòng X đổi sang Y" chỉ áp dụng khi X là phòng của buổi; "đính chính… vẫn học phòng Z" huỷ tin đổi trước; luật 10 trong prompt; bước kiểm chặn phòng của thông báo không áp dụng. Thêm 2 test vào `codebase/test_agent.py`. Không đổi câu thử, metric hay chuẩn "đạt" | Nhóm lỗi "áp nhầm thông báo đổi phòng" ở lượt 1: B01, B23 (áp TB01 của phòng D305 cho học viên phòng D303), B29 (bỏ sót đính chính TB14) |
+| 28/11 16:06–16:14 | Chạy `run-3`, `run-4`, `run-5` với bản đã sửa → mỗi lượt 1–2 câu lỗi 503 (Gemini quá tải) → giữ nguyên, không chấm | Lỗi kỹ thuật phía nhà cung cấp, không phải lỗi agent |
+| 28/11 ~16:18 | `codebase/ai.py`: tự thử lại khi API trả 429 / 500 / 503 (chờ 5 → 10 → 20 s). Không đổi nội dung câu trả lời | 3 lượt liên tiếp có câu lỗi 503 |
+| 28/11 16:18 | Chạy `run-6` (lượt 2: 27/30, 90%, không câu nào tệ đi) | Lượt 2 của `eval/report.md` |
+| 28/11 ~16:22 | `cost/personas.yaml`: thêm giá model đo (`gemini-3.5-flash-lite`, vào 0.30 · ra 2.50 $/1M, từ `further-reading/model-prices.md`); nguồn persona ghi rõ "(tự ước tính) — số mẫu của khung" thay cho nhãn "(ví dụ)" | Ghi đúng nguồn: nhóm chưa có dữ liệu tần suất hỏi từ phỏng vấn / khảo sát |
+| 28/11 16:24 | `simulate-2` (50 phiên, bản cuối, tỉ lệ đạt từ `run-6`) → `cost/cost-estimate.md`, §8 | Bước 4.2 |
+| 28/11 | Cột `pass` của `run-2` và `run-6` do coding agent chấm nháp theo `pass_criterion` (lý do trong `ghi_chu`) — **nhóm cần kiểm lại** | `eval/README.md` §3 |
+
 
 ---
 
