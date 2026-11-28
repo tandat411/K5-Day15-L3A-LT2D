@@ -6,9 +6,9 @@ sessions: 50
 seed: 42
 
 users:
-  low: 360       # chỉ L3A
-  base: 721      # L3A + L3B
-  high: 1083     # cả 4 lớp; kịch bản mở rộng
+  low: 360 # chỉ L3A
+  base: 721 # L3A + L3B
+  high: 1083 # cả 4 lớp; kịch bản mở rộng
   source: "data_that: data/DATA_CARD.md ghi L3A 360, L3B 361, L2A 220, L2B 142; low là L3A, base là L3A+L3B, high là cả 4 lớp."
 
 personas:

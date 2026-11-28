@@ -1,24 +1,22 @@
-"""Nối model — chỗ DUY NHẤT trong bản chạy thử gọi model AI. NHÓM VIẾT phần gọi model thật.
+"""Nối model — chỗ DUY NHẤT trong bản chạy thử gọi model AI.
 
 Hợp đồng (giữ nguyên để khung đo được token):
     call_model(system: str, user: str) -> dict với 4 khoá
         "text":       str   chữ model trả về
         "model":      str   tên model đã gọi (để tra giá ở bảng giá model)
         "tokens_in":  int   số token vào, lấy từ trường usage trong phản hồi API — KHÔNG ước lượng
-        "tokens_out": int   số token ra, gồm cả token suy luận / suy nghĩ nếu API tính riêng
-    @model_call (từ tracing.py) tự ghi mỗi lần gọi vào trace; agent.py gọi call_model bao nhiêu lần
-    cũng được, khung tự cộng token.
-    Lỗi gọi model (hết lượt, sai key, mất mạng): cứ để exception bay ra — khung ghi lỗi vào cột error.
+        "tokens_out": int   số token ra, gồm cả token suy luận nếu API tính riêng
+    @model_call (từ tracing.py) tự ghi mỗi lần gọi vào trace.
+    Lỗi gọi model (hết lượt, sai key, mất mạng): để exception bay ra — khung ghi lỗi vào cột error.
 
-Chế độ giả (mặc định khi .env chưa có MODEL_PROVIDER, hoặc MODEL_PROVIDER=fake):
-    trả một câu giả cố định, model "fake", token 0 — để luồng chạy hết từ trước CP2 (guide bước 3.2).
-    Lượt `run.py eval` / `run.py simulate` chạy bằng model giả KHÔNG được tính.
-
-Nối model thật: điền .env (chép từ .env.example), rồi viết nhánh gọi API ở dưới theo docs/connect-model.md
-(có ví dụ OpenAI, Claude, model chạy trên máy, và cách nối nhà cung cấp khác). Không dán API key vào file này.
+Chế độ giả (MODEL_PROVIDER trống hoặc fake): trả câu giả, model "fake", token 0.
+Nhà cung cấp đang dùng: openrouter (API theo định dạng OpenAI). Key đọc từ .env (không commit).
 """
 import json
+import json
 import os
+import urllib.error
+import urllib.request
 import urllib.error
 import urllib.request
 
@@ -26,9 +24,12 @@ from tracing import model_call
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+URL_OPENROUTER = "https://openrouter.ai/api/v1/chat/completions"
+SHOW_RAW = False   # True: in nguyên phản hồi API để tìm tên trường khi gặp KeyError
+
 
 def load_env(path=os.path.join(ROOT, ".env")):
-    """Đọc file .env (KEY=VALUE mỗi dòng) vào biến môi trường, không ghi đè biến đã có. Khung — không cần sửa."""
+    """Đọc file .env (KEY=VALUE mỗi dòng) vào biến môi trường, không ghi đè biến đã có."""
     if not os.path.exists(path):
         return
     with open(path, encoding="utf-8-sig") as f:

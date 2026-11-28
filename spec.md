@@ -284,6 +284,9 @@ flowchart TD
 |---|---|---|
 | 27/11 tối (__:__) | Thêm câu thử B28–B30 (nguồn `nguoi_dung`). Không sửa hay xoá câu cũ, không đổi metric hay chuẩn "đạt" | Khảo sát đợt 1 (n = 11) cho thấy 3 tình huống chưa có trong bộ câu thử: xem phải bản cũ, thông báo trôi trên Discord, lỡ buổi lab |
 | 27/11 tối (__:__) | §1, §2: điền số khảo sát đợt 1; §A.4: bỏ Zalo OA, chuyển kênh chính sang web app cài lên điện thoại (PWA) | `evidence/summary.md`: câu 12 có 9/11 muốn mobile app; chỉ 2/11 phải xem ≥2 nơi cho giờ và phòng, nên đổi trọng tâm sang thay đổi sát giờ |
+| 28/11 sáng (khoảng 09:50) | Viết `codebase/` (`tools.py`, `agent.py`, `ai.py`), nối model thật qua OpenRouter, chạy lượt 1 (`eval/run-1.csv`), chấm sơ bộ cột `pass`, điền `cost/personas.yaml` và `eval/README.md`. Không đổi câu thử, metric hay chuẩn "đạt" | Chuẩn bị CP3 (AI thật, lượt chạy đầu). Cột `pass` do trợ lý AI chấm sơ bộ vì cả nhóm chưa online, cần người trong nhóm kiểm lại |
+| 28/11 sáng (khoảng 09:50) | Chép các file còn thiếu từ nhánh `research/track-a-pain-point` về nhánh này: `data/lich_hoc_mau.json`, `evidence/summary.md`, `evidence/survey/results.csv` và `questions.md`, `docs/pain-lich-hoc.md`, `docs/nghien-cuu-pain-point-track-a.md`, dòng chặn `Thoi_khoa_bieu_*.html` trong `.gitignore` | Các file này được spec nhắc tới nhưng chưa có trên nhánh chính |
+| 28/11 sáng (khoảng 09:50) | Ghi chú (không sửa chuẩn "đạt"): con số "≥ 23/27" ở §7 không khớp với bộ 30 câu (85% của 30 là ≥ 26/30). Nhóm cần làm rõ cách đếm 27 | Phát hiện khi đối chiếu §7 với `eval/benchmark.csv` lúc chấm lượt 1 |
 
 **Sau CP4 (đến 23:59 Thứ Bảy 28/11)**
 
