@@ -24,8 +24,9 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/files/[id]"
     .where(and(eq(schema.files.id, id), isNull(schema.files.deletedAt)));
   if (!file) return NextResponse.json({ error: "Không tìm thấy" }, { status: 404 });
 
-  const isImage = IMAGE_PURPOSES.has(file.purpose);
-  if (!isImage && !can(user.roles, "csv:import"))
+  // Schedule images read by AI are shown inline, but only to people allowed to import (like CSV uploads).
+  const isImage = IMAGE_PURPOSES.has(file.purpose) || file.purpose === "schedule_image";
+  if (!IMAGE_PURPOSES.has(file.purpose) && !can(user.roles, "csv:import"))
     return NextResponse.json({ error: "Không tìm thấy" }, { status: 404 });
 
   let bytes: Uint8Array;

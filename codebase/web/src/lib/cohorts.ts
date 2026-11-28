@@ -53,3 +53,8 @@ export async function staffDirectory(): Promise<StaffPerson[]> {
   }
   return [...people.values()];
 }
+
+// Names + emails of everyone who can run a session (for matching names read from a schedule image).
+export async function cohortsDirectoryForImage(): Promise<{ name: string; email: string }[]> {
+  return (await staffDirectory()).map((p) => ({ name: p.name, email: p.email }));
+}

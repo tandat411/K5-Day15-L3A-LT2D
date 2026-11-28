@@ -158,3 +158,84 @@ describe("assemble", () => {
     expect(f.summary).toMatch(/Ngày mai có 1 buổi/);
   });
 });
+
+describe("topic → where to look", () => {
+  it("finds the feature a question is about (with or without accents)", async () => {
+    const { detectTopic } = await import("./core");
+    expect(detectTopic("có mentor duty không")).toEqual({ types: ["mentor_duty"], todo: false, preclass: false });
+    expect(detectTopic("ca truc tuan nay")).toMatchObject({ types: ["mentor_duty"] });
+    expect(detectTopic("có thông tin nào tôi cần đăng ký không")).toEqual({ types: [], todo: true, preclass: false });
+    expect(detectTopic("Bài học trước tuần này?")).toMatchObject({ types: ["preclass"], preclass: true });
+    expect(detectTopic("Office hour và lịch học ngày mai")?.types?.sort()).toEqual([
+      "class",
+      "office_hour",
+      "teaching",
+    ]);
+    expect(detectTopic("Hôm nay học gì?")).toEqual({ types: null, todo: false, preclass: false });
+    expect(detectTopic("Tuần này có đổi phòng hay đổi giờ không?")).toEqual({
+      types: null,
+      todo: false,
+      preclass: false,
+    });
+  });
+
+  it("looks 14 days ahead for a feature question without a date, keeps explicit dates", async () => {
+    const { detectTopic, rangeFor } = await import("./core");
+    const today = "2026-11-28";
+    expect(rangeFor("có mentor duty không", today, detectTopic("có mentor duty không"))).toEqual({
+      from: "2026-11-28",
+      to: "2026-12-11",
+      label: "14 ngày tới",
+    });
+    expect(rangeFor("mentor duty ngày mai", today, detectTopic("mentor duty ngày mai")).label).toBe("ngày mai");
+    expect(rangeFor("Hôm nay học gì?", today, detectTopic("Hôm nay học gì?")).label).toBe("hôm nay");
+    expect(rangeFor("lịch của tôi", today, detectTopic("lịch của tôi")).label).toBe("hôm nay và ngày mai");
+  });
+
+  it("says what is missing in the words of the question, and adds to-dos / lessons", async () => {
+    const { assemble } = await import("./core");
+    const base = { rangeLabel: "14 ngày tới", sessions: [], anns: [], conflicts: [], model: null, escalated: false };
+    expect(assemble({ ...base, noun: "ca mentor duty" }).summary).toBe("Không có ca mentor duty nào 14 ngày tới.");
+    const todo = assemble({
+      ...base,
+      noSchedule: true,
+      todos: [{ id: "1", title: "Chọn track", kind: "registration", due: null, href: "/thong-bao" }],
+    });
+    expect(todo.summary).toBe("Bạn có 1 việc cần xem, trong đó 1 mục cần đăng ký.");
+    expect(todo.todos).toHaveLength(1);
+    expect(assemble({ ...base, noSchedule: true, todos: [] }).summary).toMatch(/không có thông báo/);
+  });
+});
+
+describe("summary wording", () => {
+  it("replaces session codes the model still wrote with the session title", async () => {
+    const { assemble } = await import("./core");
+    const s = {
+      key: "B1",
+      eventId: "e",
+      title: "LEC — Nhập môn AI",
+      typeLabel: "Lớp học",
+      dayKey: "2026-11-28",
+      start: "09:00",
+      end: "13:00",
+      room: "H209",
+      online: false,
+      courseCode: null,
+      people: [],
+      past: true,
+    };
+    const r = assemble({
+      rangeLabel: "hôm nay",
+      sessions: [s],
+      anns: [],
+      conflicts: [],
+      escalated: false,
+      model: {
+        summary: "Buổi sáng B1 đã qua; (B1) học ở H209.",
+        sessions: new Map(),
+        askAdmin: { needed: false, key: "", reason: "" },
+      },
+    });
+    expect(r.summary).toBe("Buổi sáng “LEC — Nhập môn AI” đã qua; “LEC — Nhập môn AI” học ở H209.");
+  });
+});

@@ -1,3 +1,5 @@
+import { desc } from "drizzle-orm";
+import { db, schema } from "@/db";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download, GraduationCap, Presentation, ScanText, ShieldCheck, Upload, UserCog, Users } from "lucide-react";
@@ -17,7 +19,6 @@ import { recentImports } from "@/lib/csv-import-run";
 import { modelConfigured } from "@/lib/ai";
 import { getAiSettings } from "@/lib/ai-config";
 import { modelFor } from "@/lib/ai-settings";
-import { IMAGE_TEMPLATES } from "@/lib/image-import";
 import { formatVnDateTime } from "@/lib/datetime";
 import { can } from "@/lib/permissions";
 import { requirePagePermission } from "@/lib/session";
@@ -41,7 +42,20 @@ export default async function ImportPage({ searchParams }: PageProps<"/admin/imp
   const templates = CSV_TEMPLATES.filter((k) => !isUserTemplate(k) || can(user.roles, "role:assign"));
   const wanted = (await searchParams).template;
   const preset = templates.find((k) => k === wanted);
-  const [all, ai] = await Promise.all([recentImports(), getAiSettings()]);
+  const [all, ai, recentImages] = await Promise.all([
+    recentImports(),
+    getAiSettings(),
+    db
+      .select({
+        id: schema.imageDrafts.id,
+        createdAt: schema.imageDrafts.createdAt,
+        rows: schema.imageDrafts.rows,
+        importIds: schema.imageDrafts.importIds,
+      })
+      .from(schema.imageDrafts)
+      .orderBy(desc(schema.imageDrafts.createdAt))
+      .limit(5),
+  ]);
   const imports = all.filter((i) => templates.includes(i.template));
   const imageReady = ai.imageEnabled && modelConfigured(modelFor("image", ai));
   const templateUrl = (t: CsvTemplate) =>
@@ -78,11 +92,12 @@ export default async function ImportPage({ searchParams }: PageProps<"/admin/imp
           <ScanText className="text-primary size-4" aria-hidden /> Có ảnh lịch mà không có file? Đọc ảnh bằng AI
         </h2>
         <p className="text-muted-foreground text-sm">
-          Ảnh chụp thời khoá biểu, poster workshop, ảnh chụp màn hình… AI chép các dòng lịch thành bản nháp; bạn kiểm
-          từng dòng ở bước Xem trước rồi mới nhập. AI không tự thêm gì vào lịch.
+          Ảnh chụp thời khoá biểu, lịch office hour, poster workshop, ảnh chụp màn hình… AI đọc ảnh thành bảng (tự phân
+          loại lớp học / office hour / workshop / mentor duty, khớp tên người phụ trách). Bạn sửa bảng ngay cạnh ảnh gốc
+          rồi mới tạo bản nháp nhập. AI không tự thêm gì vào lịch.
         </p>
         {imageReady ? (
-          <ImageForm templates={IMAGE_TEMPLATES.map((k) => ({ key: k, label: TEMPLATE_SPEC[k].label }))} />
+          <ImageForm />
         ) : (
           <p className="bg-muted rounded-lg px-3 py-2 text-sm">
             {ai.imageEnabled
@@ -94,6 +109,21 @@ export default async function ImportPage({ searchParams }: PageProps<"/admin/imp
               </Link>
             )}
           </p>
+        )}
+        {recentImages.length > 0 && (
+          <div className="space-y-1 border-t pt-3">
+            <p className="text-muted-foreground text-xs font-medium">Ảnh đã đọc gần đây</p>
+            <ul className="flex flex-wrap gap-2 text-sm">
+              {recentImages.map((d) => (
+                <li key={d.id}>
+                  <Link href={`/admin/import/anh/${d.id}`} className="hover:bg-muted block rounded-lg border px-3 py-1">
+                    {formatVnDateTime(d.createdAt)} · {d.rows.length} dòng
+                    {d.importIds?.length ? " · đã tạo bản nháp" : ""}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </section>
 

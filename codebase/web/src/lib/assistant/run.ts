@@ -14,20 +14,28 @@ import {
   ddmm,
   findConflicts,
   describeRange,
-  parseRange,
   readModelJson,
   SYSTEM,
   addDays,
   type Announcement,
   type AssistantAnswer,
   type Session,
+  detectTopic,
+  rangeFor,
+  topicNoun,
+  type LessonItem,
+  type Topic,
+  type TodoItem,
 } from "@/lib/assistant/core";
-import { formatVnTime, parseVnLocal, vnDayKey, vnNow } from "@/lib/datetime";
+import { formatVnDateTime, formatVnTime, parseVnLocal, vnDayKey, vnNow } from "@/lib/datetime";
 import { env } from "@/lib/env";
+import type { EventTypeKey } from "@/lib/event-schemas";
 import { calendarDetails, listEvents } from "@/lib/events";
+import { lessonsFor } from "@/lib/lessons";
+import { listWorkshops, myRegistrationStatuses } from "@/lib/workshops";
 import { can } from "@/lib/permissions";
 import type { CurrentUser } from "@/lib/session";
-import { scheduleNoticesFor } from "@/lib/notices";
+import { activeNoticesFor, scheduleNoticesFor } from "@/lib/notices";
 import { loadUser } from "@/lib/user-loader";
 
 export type AskResult =
@@ -75,13 +83,34 @@ async function resolveTarget(asker: CurrentUser, forWhom: string | undefined) {
   return target ? { ok: true as const, target } : { ok: false as const, message: `Không tìm thấy “${who}”` };
 }
 
-async function loadSessions(target: CurrentUser, from: string, to: string, now: Date): Promise<Session[]> {
-  const rows = await listEvents(target, {
-    from: vnMidnight(from),
-    to: vnMidnight(addDays(to, 1)),
-    types: [],
-    mine: true, // assigned to them or in one of their classes
-  });
+// Events of the asked kinds. Class / teaching: only mine (assigned or my lớp). Workshop, mentor duty,
+// office hour, học trước: every one this person may see (visibility + khoá / level rules in SQL).
+const PER_COHORT: EventTypeKey[] = ["workshop", "mentor_duty", "office_hour", "preclass"];
+async function loadSessions(
+  target: CurrentUser,
+  from: string,
+  to: string,
+  now: Date,
+  topic: Topic,
+): Promise<Session[]> {
+  const range = { from: vnMidnight(from), to: vnMidnight(addDays(to, 1)) };
+  const seesAll = target.roles.includes("admin") || target.roles.includes("staff");
+  const queries: ReturnType<typeof listEvents>[] = [];
+  if (topic.types === null) {
+    queries.push(listEvents(target, { ...range, types: [], mine: true }));
+    if (!seesAll) queries.push(listEvents(target, { ...range, types: PER_COHORT, mine: false }));
+  } else {
+    const wanted = topic.types as EventTypeKey[];
+    const own = wanted.filter((t) => !PER_COHORT.includes(t));
+    const shared = wanted.filter((t) => PER_COHORT.includes(t));
+    if (own.length) queries.push(listEvents(target, { ...range, types: own, mine: true }));
+    if (shared.length) queries.push(listEvents(target, { ...range, types: shared, mine: false }));
+  }
+  const seen = new Set<string>();
+  const rows = (await Promise.all(queries))
+    .flat()
+    .filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)))
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   const limited = rows.slice(0, 40);
   const { people } = await calendarDetails(limited.map((r) => r.id));
   return limited.map((r, i) => ({
@@ -94,14 +123,86 @@ async function loadSessions(target: CurrentUser, from: string, to: string, now: 
     end: formatVnTime(r.endsAt),
     room: r.locationCode,
     online: !r.locationCode && !!r.onlineUrl,
+    hasLink: !!r.onlineUrl,
     courseCode: r.courseCode,
     people: people.get(r.id) ?? [],
     past: r.endsAt < now,
   }));
 }
 
+// "Việc cần làm": Bảng tin notices not marked done + workshops still open that I have not registered for.
+async function loadTodos(target: CurrentUser, now: Date): Promise<TodoItem[]> {
+  const soon = new Date(now.getTime() + 14 * 86_400_000);
+  const [notices, workshops] = await Promise.all([activeNoticesFor(target, now), listWorkshops(target, "upcoming")]);
+  const open = workshops.filter(
+    (w) => w.registrationOpen && w.startsAt < soon && (!w.registrationDeadline || w.registrationDeadline > now),
+  );
+  const mine = await myRegistrationStatuses(
+    target.id,
+    open.map((w) => w.id),
+  );
+  return [
+    ...notices
+      .filter((n) => !n.done)
+      .map((n) => ({
+        id: n.id,
+        title: n.title,
+        kind: n.kind,
+        due: n.kind === "registration" ? formatVnDateTime(n.endsAt) : null,
+        href: "/thong-bao",
+      })),
+    ...open
+      .filter((w) => !mine.has(w.id))
+      .map((w) => ({
+        id: w.id,
+        title: w.title,
+        kind: "workshop" as const,
+        due: formatVnDateTime(w.registrationDeadline ?? w.startsAt),
+        href: `/workshops/${w.id}`,
+      })),
+  ];
+}
+
+// "Học trước" lessons for the asked days (or announced in the last 14 days when no study time is set).
+async function loadLessons(target: CurrentUser, from: string, to: string, now: Date): Promise<LessonItem[]> {
+  const start = vnMidnight(from);
+  const end = vnMidnight(addDays(to, 1));
+  const recent = new Date(now.getTime() - 14 * 86_400_000);
+  return (await lessonsFor(target))
+    .filter((l) => (l.startsAt ? l.startsAt >= start && l.startsAt < end : l.availableAt >= recent))
+    .slice(0, 6)
+    .map((l) => ({
+      id: l.id,
+      title: l.title,
+      when: l.startsAt ? formatVnDateTime(l.startsAt) : null,
+      href: `/hoc-truoc#bai-${l.id}`,
+      url: l.url,
+      keywords: l.aiHidden ? [] : (l.aiKeywords ?? []).slice(0, 5),
+    }));
+}
+
+// A student not yet placed in a khoá / lớp has no timetable: say so instead of "không có buổi nào".
+async function placementHint(target: CurrentUser): Promise<string | undefined> {
+  if (!target.roles.includes("student") || target.cohort) return undefined;
+  const [{ n }] = await db
+    .select({ n: count() })
+    .from(schema.courseMembers)
+    .where(eq(schema.courseMembers.userId, target.id));
+  return n
+    ? "Tài khoản chưa được xếp khoá nên chưa thấy mentor duty, workshop, học trước theo khoá — liên hệ admin."
+    : "Tài khoản chưa được xếp khoá / lớp nên chưa có lịch học và học trước — liên hệ admin để được xếp.";
+}
+
 // Announcements for the target's classes (or for everyone) that talk about a day in the range.
-async function loadAnnouncements(target: CurrentUser, from: string, to: string, now: Date): Promise<Announcement[]> {
+// Also used by the calendar (src/lib/event-notes.ts) so the calendar and the assistant show the same notices.
+// everyCourse: admin / staff see every class, so every class announcement applies to them.
+export async function loadAnnouncements(
+  target: CurrentUser,
+  from: string,
+  to: string,
+  now: Date,
+  opts: { everyCourse?: boolean } = {},
+): Promise<Announcement[]> {
   const courseRows = await db
     .select({ id: schema.courseMembers.courseId })
     .from(schema.courseMembers)
@@ -123,14 +224,20 @@ async function loadAnnouncements(target: CurrentUser, from: string, to: string, 
         isNull(a.deletedAt),
         lte(a.postedAt, now),
         gte(a.postedAt, vnMidnight(addDays(from, -30))),
-        courseIds.length ? or(isNull(a.courseId), inArray(a.courseId, courseIds)) : isNull(a.courseId),
+        opts.everyCourse
+          ? undefined
+          : courseIds.length
+            ? or(isNull(a.courseId), inArray(a.courseId, courseIds))
+            : isNull(a.courseId),
         // Khoá: empty = every khoá; otherwise the asker's khoá must be listed.
-        target.cohorts.length
-          ? sql`(cardinality(${a.cohorts}) = 0 or ${a.cohorts} && array[${sql.join(
-              target.cohorts.map((c) => sql`${c}`),
-              sql`, `,
-            )}]::text[])`
-          : sql`cardinality(${a.cohorts}) = 0`,
+        opts.everyCourse
+          ? undefined
+          : target.cohorts.length
+            ? sql`(cardinality(${a.cohorts}) = 0 or ${a.cohorts} && array[${sql.join(
+                target.cohorts.map((c) => sql`${c}`),
+                sql`, `,
+              )}]::text[])`
+            : sql`cardinality(${a.cohorts}) = 0`,
       ),
     )
     .orderBy(a.postedAt)
@@ -178,12 +285,19 @@ export async function askAssistant(asker: CurrentUser, question: string, forWhom
 
   // Steps 1–4 (code + read-only tools)
   const { now, dayKey, label: todayLabel } = vnNow();
-  const range = parseRange(question, dayKey);
+  // Which features the question is about decides where code looks (timetable, mentor duty, office hour,
+  // workshop, học trước, Bảng tin); the model only reads what is loaded here.
+  const topic = detectTopic(question);
+  const range = rangeFor(question, dayKey, topic);
   const rangeLabel = describeRange(range);
-  const [sessions, anns, knownRooms] = await Promise.all([
-    loadSessions(target, range.from, range.to, now),
-    loadAnnouncements(target, range.from, range.to, now),
+  const wantSchedule = topic.types === null || topic.types.length > 0;
+  const [sessions, anns, knownRooms, todos, lessons, hint] = await Promise.all([
+    wantSchedule ? loadSessions(target, range.from, range.to, now, topic) : Promise.resolve([]),
+    wantSchedule ? loadAnnouncements(target, range.from, range.to, now) : Promise.resolve([]),
     db.select({ code: schema.locations.code }).from(schema.locations),
+    topic.todo ? loadTodos(target, now) : Promise.resolve(null),
+    topic.preclass ? loadLessons(target, range.from, range.to, now) : Promise.resolve(null),
+    placementHint(target),
   ]);
   const conflicts = findConflicts(sessions, anns);
 
@@ -265,6 +379,11 @@ export async function askAssistant(asker: CurrentUser, question: string, forWhom
 
   const answer = assemble({
     rangeLabel,
+    noun: topicNoun(topic.types),
+    noSchedule: !wantSchedule,
+    todos,
+    lessons,
+    hint,
     sessions,
     anns,
     conflicts,

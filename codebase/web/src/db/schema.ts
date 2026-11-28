@@ -315,6 +315,7 @@ export const filePurpose = pgEnum("file_purpose", [
   "course_image",
   "csv_import",
   "csv_error_report",
+  "schedule_image", // photo / screenshot of a schedule read by AI (admins only, like CSV uploads)
 ]);
 
 export const files = pgTable("files", {
@@ -706,3 +707,31 @@ export const lessons = pgTable(
     index("lessons_available_idx").on(t.availableAt),
   ],
 );
+
+// "Đọc ảnh lịch": the table the AI read from a schedule image, kept so an admin can check and fix it
+// next to the original image before it becomes import drafts (one per event type).
+export type ImageDraftRow = {
+  id: string;
+  type: "class" | "office_hour" | "workshop" | "mentor_duty";
+  title: string;
+  date: string; // DD/MM/YYYY
+  start: string; // HH:MM
+  end: string;
+  people: string[]; // names as written in the image
+  room: string;
+  link: string;
+  course: string; // lớp code, class rows
+  note: string;
+};
+
+export const imageDrafts = pgTable("image_drafts", {
+  id: id(),
+  imageFileId: uuid("image_file_id").references(() => files.id, { onDelete: "set null" }),
+  rows: jsonb("rows").$type<ImageDraftRow[]>().notNull(),
+  columns: jsonb("columns").$type<string[]>(), // column titles seen in the image
+  notes: text("notes"), // what the AI found unclear
+  model: text("model"),
+  importIds: jsonb("import_ids").$type<string[]>(), // drafts created from it
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  ...timestamps,
+});

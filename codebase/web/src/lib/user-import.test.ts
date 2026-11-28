@@ -66,8 +66,25 @@ describe("validateUserRows", () => {
       password: "V2025001",
     });
   });
-  it("marks existing emails as skipped, not errors", () => {
-    expect(run([["Cũ", "old@vinuni.edu.vn", "V0001", "", "", "", "", ""]])[0].status).toBe("exists");
+  it("existing emails become placement updates (no password needed, none set)", () => {
+    const [r] = run([["Cũ", "old@vinuni.edu.vn", "", "K5", "L3", "L3A", "", ""]]);
+    expect(r).toMatchObject({
+      status: "update",
+      cohort: "K5",
+      level: "L3",
+      courseId: "course-1",
+      passwordSource: null,
+    });
+    expect(r.errors).toEqual([]);
+  });
+  it("team members may list several khoá; a student only one", () => {
+    const [coach, student] = run([
+      ["Lab Coach", "lc@x.vn", "LC001", "K5; k6", "", "", "Lab coach", ""],
+      ["Học Viên", "hv@x.vn", "HV001", "K5;K6", "", "", "", ""],
+    ]);
+    expect(coach).toMatchObject({ status: "new", staffCohorts: ["K5", "K6"], cohort: null });
+    expect(student.status).toBe("error");
+    expect(student.errors[0].message).toMatch(/chỉ thuộc 1 khoá/);
   });
   it("catches duplicates inside the file and MSSV owned by another account", () => {
     const rows = run([

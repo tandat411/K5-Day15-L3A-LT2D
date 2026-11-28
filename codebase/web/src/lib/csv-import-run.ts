@@ -24,7 +24,7 @@ import { notifyAssigned, syncAssignees } from "@/lib/assignments";
 import { saveGeneratedCsv } from "@/lib/files";
 import { getObject } from "@/lib/storage";
 import { validateUserRows, type ValidatedRow } from "@/lib/user-import";
-import { createImportedUsers, loadUserLookups } from "@/lib/user-import-run";
+import { createImportedUsers, loadUserLookups, updateImportedUsers } from "@/lib/user-import-run";
 
 export const INLINE_IMPORT_MAX_ROWS = 500; // bigger files go to the background worker
 
@@ -105,12 +105,9 @@ export async function analyzeImport(importId: string, mappingOverride?: Mapping)
 
   if (isUserTemplate(template)) {
     const checked = validateUserRows(rows, mapping, await loadUserLookups(rows, mapping));
-    const errors: RowError[] = checked.flatMap((r) =>
-      r.status === "exists"
-        ? [{ rowNumber: r.rowNumber, column: mapping.email ?? "email", message: "Email đã có tài khoản — bỏ qua" }]
-        : r.errors.map((e) => ({ rowNumber: r.rowNumber, ...e })),
-    );
-    const users = checked.filter((r) => r.status === "new");
+    const errors: RowError[] = checked.flatMap((r) => r.errors.map((e) => ({ rowNumber: r.rowNumber, ...e })));
+    // New accounts and existing ones whose placement (khoá, level, lớp) is updated.
+    const users = checked.filter((r) => r.status === "new" || r.status === "update");
     return { ok: true, template, headers, rows, mapping, missing, valid: [], users, errors };
   }
 
@@ -177,9 +174,16 @@ export async function runImport(importId: string, actorUserId: string | null): P
 
     let success = a.valid.length;
     if (isUserTemplate(a.template)) {
-      const created = await createImportedUsers(a.users, actorUserId);
-      success = created.created;
-      a.errors.push(...created.failed.map((f) => ({ ...f, column: null })));
+      const created = await createImportedUsers(
+        a.users.filter((u) => u.status === "new"),
+        actorUserId,
+      );
+      const updated = await updateImportedUsers(
+        a.users.filter((u) => u.status === "update"),
+        actorUserId,
+      );
+      success = created.created + updated.updated;
+      a.errors.push(...[...created.failed, ...updated.failed].map((f) => ({ ...f, column: null })));
       a.errors.sort((x, y) => x.rowNumber - y.rowNumber);
     }
 

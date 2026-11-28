@@ -6,7 +6,12 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowUp,
+  BookOpenCheck,
   CalendarDays,
+  ClipboardCheck,
+  ExternalLink,
+  Presentation,
+  ShieldCheck,
   CheckCircle2,
   ChevronRight,
   HelpCircle,
@@ -48,9 +53,19 @@ type Turn = {
 const SUGGESTIONS = [
   { q: "Hôm nay học gì?", icon: CalendarDays },
   { q: "Ngày mai học mấy giờ, phòng nào?", icon: Moon },
+  { q: "Có mentor duty nào sắp tới?", icon: ShieldCheck },
+  { q: "Tôi cần đăng ký gì?", icon: ClipboardCheck },
+  { q: "Bài học trước sắp tới?", icon: BookOpenCheck },
   { q: "Tuần này có đổi phòng hay đổi giờ không?", icon: RefreshCw },
   { q: "Buổi tiếp theo học online hay ở phòng nào?", icon: Link2 },
 ];
+
+const TODO_KIND: Record<string, { text: string; icon: typeof CheckCircle2 }> = {
+  registration: { text: "Cần đăng ký", icon: ClipboardCheck },
+  workshop: { text: "Workshop mở đăng ký", icon: Presentation },
+  schedule_change: { text: "Thay đổi lịch", icon: RefreshCw },
+  info: { text: "Thông tin", icon: Megaphone },
+};
 
 const LABEL: Record<Label, { text: string; icon: typeof CheckCircle2; chip: string; edge: string }> = {
   da_chot: {
@@ -365,6 +380,78 @@ function Answer({ answer, forName }: { answer: AssistantAnswer; forName: string 
             ))}
         </section>
       ))}
+      {answer.hint && (
+        <p className="bg-warning text-warning-foreground flex gap-2 rounded-xl px-3 py-2 text-xs">
+          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {answer.hint}
+        </p>
+      )}
+      {answer.todos && answer.todos.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="text-muted-foreground text-xs font-semibold uppercase">Việc cần làm</h3>
+          {answer.todos.map((t) => {
+            const K = TODO_KIND[t.kind] ?? TODO_KIND.info;
+            return (
+              <Link
+                key={t.id}
+                href={t.href}
+                className="bg-card hover:border-primary/40 flex items-center gap-3 rounded-2xl border p-3"
+              >
+                <span className="bg-secondary text-primary flex size-9 shrink-0 items-center justify-center rounded-xl">
+                  <K.icon className="size-4" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="text-muted-foreground block text-[11px] font-medium">{K.text}</span>
+                  <span className="block text-sm leading-snug font-semibold">{t.title}</span>
+                  {t.due && (
+                    <span className="text-muted-foreground block text-xs">
+                      {t.kind === "workshop" ? "Đăng ký trước" : "Hạn"}: {t.due}
+                    </span>
+                  )}
+                </span>
+                <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
+              </Link>
+            );
+          })}
+        </section>
+      )}
+      {answer.lessons && answer.lessons.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="text-muted-foreground text-xs font-semibold uppercase">Học trước</h3>
+          {answer.lessons.map((l) => (
+            <article key={l.id} className="bg-card space-y-2 rounded-2xl border p-3">
+              <div>
+                <p className="text-sm leading-snug font-semibold">{l.title}</p>
+                <p className="text-muted-foreground text-xs">
+                  {l.when ? `Lịch học trước: ${l.when}` : "Chưa có giờ học cụ thể"}
+                </p>
+              </div>
+              {l.keywords.length > 0 && (
+                <ul className="list-disc space-y-0.5 pl-5 text-xs">
+                  {l.keywords.slice(0, 3).map((k, i) => (
+                    <li key={i}>{k}</li>
+                  ))}
+                </ul>
+              )}
+              <div className="flex flex-wrap gap-3 text-xs font-medium">
+                <Link href={l.href} className="text-primary underline">
+                  Xem ý chính & gợi ý
+                </Link>
+                {l.url && (
+                  <a
+                    href={l.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary flex items-center gap-1 underline"
+                  >
+                    Mở bài <ExternalLink className="size-3" aria-hidden />
+                  </a>
+                )}
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
       {answer.escalated && (
         <p className="bg-destructive/5 text-destructive flex gap-2 rounded-xl px-3 py-2 text-xs">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />

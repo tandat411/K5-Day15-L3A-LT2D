@@ -48,6 +48,9 @@ export const MEMBER_ROLE: Partial<Record<RoleKey, "student" | "lecturer" | "ment
   lab_coach: "lab_coach",
 };
 
+// Roles that work with several khoá (staff_cohorts); a student belongs to exactly one khoá.
+const TEAM_ROLES: RoleKey[] = ["lecturer", "lab_coach", "mentor", "staff"];
+
 export function parseRoles(value: string): { roles: RoleKey[]; error?: string } {
   if (!value.trim()) return { roles: ["student"] };
   const roles = new Set<RoleKey>();
@@ -76,8 +79,12 @@ export type UserImportRow = {
   level: string | null;
   courseCode: string | null;
   roles: RoleKey[];
+  rolesGiven: boolean; // the "Vai trò" cell was filled (an update only adds roles when it is)
+  staffCohorts: string[]; // khoá a coach / lab coach / mentor / staff works with ("K5; K6")
   passwordSource: "file" | "studentCode" | null;
-  status: "new" | "exists" | "error";
+  // new = create the account; update = the email already has an account: only placement is updated
+  // (khoá, level, lớp, roles added, MSSV when missing) — never the password or the name.
+  status: "new" | "update" | "error";
   errors: { column: string | null; message: string }[];
 };
 export type ValidatedRow = UserImportRow & { password: string | null; courseId: string | null }; // server only
@@ -125,8 +132,22 @@ export function validateUserRows(
       if (owner && owner !== email) err("student_code", `MSSV đã thuộc tài khoản ${owner}`);
     }
 
-    const cohort = get("cohort").toUpperCase() || null;
-    if (cohort && !tagPattern.test(cohort)) err("cohort", "Khóa tối đa 20 ký tự");
+    const { roles, error: roleError } = parseRoles(get("role"));
+    if (roleError) err("role", roleError);
+    const team = roles.some((r) => TEAM_ROLES.includes(r));
+    const student = roles.includes("student");
+    // Khoá: one for a student; coach / lab coach / mentor / staff may list several ("K5; K6").
+    const cohortCells = get("cohort")
+      .toUpperCase()
+      .split(/[;,|/]+/)
+      .map((c) => c.trim().replace(/\s+/g, ""))
+      .filter(Boolean);
+    const badCohort = cohortCells.find((c) => !tagPattern.test(c));
+    if (badCohort) err("cohort", `Mã khoá “${badCohort}” không hợp lệ (tối đa 20 ký tự, VD K5)`);
+    else if (student && cohortCells.length > 1)
+      err("cohort", "Học viên chỉ thuộc 1 khoá — ghi 1 mã (VD K5); khoá tham gia nhiều dành cho đội ngũ");
+    const cohort = student ? (cohortCells[0] ?? null) : null;
+    const staffCohorts = team ? [...new Set(cohortCells)] : [];
     const level = get("level").toUpperCase() || null;
     if (level && !tagPattern.test(level)) err("level", "Level tối đa 20 ký tự");
 
@@ -134,9 +155,7 @@ export function validateUserRows(
     const courseId = courseCode ? (lookups.courses.get(courseCode) ?? null) : null;
     if (courseCode && !courseId) err("course_code", `Lớp “${courseCode}” chưa có trong hệ thống`);
 
-    const { roles, error: roleError } = parseRoles(get("role"));
-    if (roleError) err("role", roleError);
-
+    const exists = lookups.existingEmails.has(email);
     const filePassword = get("password");
     let password: string | null = null;
     let passwordSource: UserImportRow["passwordSource"] = null;
@@ -147,9 +166,7 @@ export function validateUserRows(
     } else if (studentCode) {
       password = studentCode;
       passwordSource = "studentCode";
-    } else err("student_code", "Cần MSSV hoặc cột Mật khẩu để đặt mật khẩu");
-
-    const exists = lookups.existingEmails.has(email);
+    } else if (!exists) err("student_code", "Cần MSSV hoặc cột Mật khẩu để đặt mật khẩu");
     out.push({
       rowNumber,
       name,
@@ -159,8 +176,10 @@ export function validateUserRows(
       level,
       courseCode,
       roles,
-      passwordSource,
-      status: errors.length ? "error" : exists ? "exists" : "new",
+      rolesGiven: !!get("role"),
+      staffCohorts,
+      passwordSource: exists ? null : passwordSource,
+      status: errors.length ? "error" : exists ? "update" : "new",
       errors,
       password,
       courseId,

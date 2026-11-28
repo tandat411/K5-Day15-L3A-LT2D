@@ -30,7 +30,24 @@ type EventExtras = {
   courseCode: string;
   people: string[]; // assignees set by admin (event form / CSV `assignee_emails`)
   coverUrl: string | null; // workshop cover (workshop form)
+  notes?: number; // official notices about this session (đổi phòng, đổi giờ…)
+  conflict?: boolean; // official notices disagree
+  noteText?: string; // first official notice (tooltip)
 };
+
+// "Có thông báo" / "Lệch nguồn" tag on a session, same matching as the "Hỏi lịch" assistant.
+function NoteTag({ e, className = "" }: { e: EventExtras; className?: string }) {
+  if (!e.notes && !e.conflict) return null;
+  return (
+    <span
+      className={`inline-flex items-center gap-0.5 rounded px-1 text-[10px] leading-4 font-semibold ${
+        e.conflict ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-900"
+      } ${className}`}
+    >
+      {e.conflict ? "⚠ Lệch nguồn" : "📢 Có thông báo"}
+    </span>
+  );
+}
 
 // Type colours in the DB are soft tints (background). A darker accent per type keeps events
 // distinguishable and readable on top of them.
@@ -41,6 +58,7 @@ const ACCENT: Record<string, string> = {
   workshop: "#C4232A",
   office_hour: "#8A6116",
   preclass: "#1F6F7A", // "Học trước" (pre-class lessons)
+  deadline: "#C2410C", // "Hạn: …" registration deadlines from the Bảng tin
 };
 
 function details(e: EventExtras) {
@@ -66,7 +84,7 @@ function EventBody({ arg, compact }: { arg: EventContentArg; compact: boolean })
   if (arg.view.type.startsWith("list")) {
     return (
       <span>
-        <span className="font-semibold">{arg.event.title}</span>
+        <span className="font-semibold">{arg.event.title}</span> <NoteTag e={extras} />
         {[d.where, d.people].filter(Boolean).map((t) => (
           <span key={t} className="text-muted-foreground">
             {" "}
@@ -79,7 +97,11 @@ function EventBody({ arg, compact }: { arg: EventContentArg; compact: boolean })
   if (arg.view.type === "dayGridMonth" && compact) {
     // Phone month grid: a coloured dot per event (cells are ~50px wide); tap the day number for details.
     return (
-      <span className="block size-2 rounded-full" style={{ background: accent }} title={arg.event.title}>
+      <span
+        className={`block size-2 rounded-full ${extras.notes || extras.conflict ? "ring-2 ring-amber-400" : ""}`}
+        style={{ background: accent }}
+        title={arg.event.title}
+      >
         <span className="sr-only">
           {start} {arg.event.title}
         </span>
@@ -91,6 +113,10 @@ function EventBody({ arg, compact }: { arg: EventContentArg; compact: boolean })
       <div className="flex min-w-0 items-start gap-1 px-1 py-0.5 text-[11px] leading-tight">
         <span className="mt-[3px] size-1.5 shrink-0 rounded-full" style={{ background: accent }} aria-hidden />
         <span className="line-clamp-2 min-w-0 break-words">
+          {/* Month cells clamp to 2 lines: a short icon in front stays visible. */}
+          {(extras.conflict || !!extras.notes) && (
+            <span aria-label={extras.conflict ? "Lệch nguồn" : "Có thông báo"}>{extras.conflict ? "⚠ " : "📢 "}</span>
+          )}
           <span className="text-muted-foreground tabular-nums">{start}</span>{" "}
           <span className="text-foreground font-semibold">{arg.event.title}</span>
         </span>
@@ -113,6 +139,7 @@ function EventBody({ arg, compact }: { arg: EventContentArg; compact: boolean })
       <p className="text-foreground text-[11px] leading-tight font-semibold [overflow-wrap:normal] @[3.75rem]:text-xs @[3.75rem]:break-words">
         {arg.event.title}
       </p>
+      <NoteTag e={extras} className="hidden @[3.75rem]:inline-flex" />
       <p className="font-medium whitespace-nowrap tabular-nums" style={{ color: accent }}>
         <span className="@[7.5rem]:hidden">{start}</span>
         <span className="hidden @[7.5rem]:inline">{arg.timeText}</span>
@@ -408,7 +435,8 @@ export function CalendarView({ types, courses, locations, people }: CalendarView
           height="auto"
           slotMinTime="07:00:00"
           slotMaxTime="23:00:00"
-          allDaySlot={false}
+          allDaySlot // "Hạn: …" registration markers from the Bảng tin
+          allDayText="Hạn"
           nowIndicator
           eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
           slotLabelFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
@@ -437,7 +465,7 @@ export function CalendarView({ types, courses, locations, people }: CalendarView
             // Native tooltip with everything, in case a very small box still clips text.
             const extras = info.event.extendedProps as EventExtras;
             const { people, where } = details(extras);
-            info.el.title = [info.timeText, info.event.title, extras.typeLabel, where, people]
+            info.el.title = [info.timeText, info.event.title, extras.typeLabel, where, people, extras.noteText]
               .filter(Boolean)
               .join("\n");
           }}

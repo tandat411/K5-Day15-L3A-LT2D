@@ -143,7 +143,9 @@ export default async function ImportDetailPage({ params, searchParams }: PagePro
                 <p>
                   {analysis.rows.length} dòng ·{" "}
                   <b>
-                    {forUsers ? analysis.users.length : analysis.valid.length} {forUsers ? "tài khoản mới" : "hợp lệ"}
+                    {forUsers
+                      ? `${analysis.users.filter((u) => u.status === "new").length} tài khoản mới · ${analysis.users.filter((u) => u.status === "update").length} cập nhật xếp lớp`
+                      : `${analysis.valid.length} hợp lệ`}
                   </b>{" "}
                   · <b className="text-brand-red">{new Set(analysis.errors.map((e) => e.rowNumber)).size} dòng lỗi</b>{" "}
                   (dòng lỗi sẽ không được nhập)
@@ -154,6 +156,7 @@ export default async function ImportDetailPage({ params, searchParams }: PagePro
                       <TableHeader>
                         <TableRow>
                           <TableHead>#</TableHead>
+                          <TableHead>Loại</TableHead>
                           <TableHead>Họ tên · Email</TableHead>
                           <TableHead>MSSV</TableHead>
                           <TableHead>Khóa · Level · Lớp</TableHead>
@@ -166,16 +169,26 @@ export default async function ImportDetailPage({ params, searchParams }: PagePro
                           <TableRow key={r.rowNumber}>
                             <TableCell>{r.rowNumber}</TableCell>
                             <TableCell>
+                              <Badge variant={r.status === "new" ? "secondary" : "outline"}>
+                                {r.status === "new" ? "Mới" : "Cập nhật"}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
                               <div className="font-medium">{r.name}</div>
                               <div className="text-muted-foreground text-xs">{r.email}</div>
                             </TableCell>
                             <TableCell className="font-mono text-xs">{r.studentCode ?? "—"}</TableCell>
                             <TableCell className="text-xs">
-                              {[r.cohort, r.level, r.courseCode].filter(Boolean).join(" · ") || "—"}
+                              {[r.cohort, r.level, r.courseCode].filter(Boolean).join(" · ") ||
+                                (r.staffCohorts.length ? `Tham gia ${r.staffCohorts.join(", ")}` : "—")}
                             </TableCell>
                             <TableCell className="text-xs">{r.roles.map(roleLabel).join(", ")}</TableCell>
                             <TableCell className="text-muted-foreground text-xs">
-                              {r.passwordSource === "file" ? "Từ file" : "= MSSV"}
+                              {r.status === "update"
+                                ? "Giữ nguyên"
+                                : r.passwordSource === "file"
+                                  ? "Từ file"
+                                  : "= MSSV"}
                             </TableCell>
                           </TableRow>
                         ))}

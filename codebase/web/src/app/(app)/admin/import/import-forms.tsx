@@ -74,38 +74,32 @@ export function UploadForm({
 }
 
 // Photo / poster / screenshot → AI reads the rows → the same draft + preview as a file upload.
-export function ImageForm({ templates }: { templates: { key: string; label: string }[] }) {
+// Photo / poster / screenshot → AI reads it as a table (any mix of lớp học, office hour, workshop,
+// mentor duty) → the "Bảng đọc từ ảnh" page to check and fix it next to the image.
+export function ImageForm() {
   const { pending, result, submit } = useSubmit(uploadImage);
   return (
     <form
-      className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+      className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"
       onSubmit={(e) => {
         e.preventDefault();
         submit(new FormData(e.currentTarget));
       }}
     >
       <div className="space-y-1">
-        <Label htmlFor="image-template">Trong ảnh là</Label>
-        <select id="image-template" name="template" className={selectClass} required defaultValue="">
-          <option value="" disabled>
-            Chọn loại lịch…
-          </option>
-          {templates.map((t) => (
-            <option key={t.key} value={t.key}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="space-y-1">
         <Label htmlFor="image">Ảnh JPG / PNG / WebP, ≤ 5 MB</Label>
         <Input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" required />
       </div>
       <Button type="submit" variant="outline" disabled={pending}>
-        {pending ? <Loader2 className="animate-spin" /> : <ScanText />} {pending ? "AI đang đọc…" : "Đọc ảnh"}
+        {pending ? <Loader2 className="animate-spin" /> : <ScanText />} {pending ? "AI đang đọc ảnh…" : "Đọc ảnh"}
       </Button>
+      {pending && (
+        <p className="text-muted-foreground text-xs sm:col-span-2">
+          Thường mất 5–20 giây. AI chép từng ô của ảnh thành bảng, rồi bạn xem lại trước khi nhập.
+        </p>
+      )}
       {result && !result.ok && (
-        <Alert variant="destructive" className="sm:col-span-3">
+        <Alert variant="destructive" className="sm:col-span-2">
           <AlertDescription>{result.message}</AlertDescription>
         </Alert>
       )}

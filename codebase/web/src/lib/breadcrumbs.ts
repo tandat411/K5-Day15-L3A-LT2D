@@ -18,6 +18,7 @@ const LABEL: Record<string, string> = {
   profile: "Cá nhân",
   users: "Người dùng & vai trò",
   import: "Nhập Excel / CSV",
+  anh: "Bảng đọc từ ảnh",
   media: "Ảnh & file",
   shifts: "Phân công ca",
   notices: "Bảng tin & nhắc việc",

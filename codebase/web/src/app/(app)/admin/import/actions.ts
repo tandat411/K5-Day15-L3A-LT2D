@@ -25,10 +25,10 @@ import {
 import { INLINE_IMPORT_MAX_ROWS, loadImport, runImport, savePreview } from "@/lib/csv-import-run";
 import { vnNow } from "@/lib/datetime";
 import { env } from "@/lib/env";
-import { IMAGE_MAX_BYTES, IMAGE_TEMPLATES, imagePrompt, imageRowsToCsv } from "@/lib/image-import";
+import { IMAGE_MAX_BYTES, imagePrompt, readImageTable } from "@/lib/image-import";
 import { detectImageType } from "@/lib/image-type";
 import { can } from "@/lib/permissions";
-import { saveCsvUpload } from "@/lib/files";
+import { saveCsvUpload, saveImageUpload } from "@/lib/files";
 import { enqueue, QUEUES } from "@/lib/queue";
 import { ForbiddenError, requirePermission } from "@/lib/session";
 
@@ -145,7 +145,7 @@ export async function previewCsv(_prev: ImportResult | null, formData: FormData)
   revalidatePath(`/admin/import/${id.data}`);
   if (result.missing.length) return { ok: false, message: `Còn thiếu cột bắt buộc: ${result.missing.join(", ")}` };
   const good = isUserTemplate(result.template)
-    ? `${result.users.length} tài khoản mới`
+    ? `${result.users.filter((u) => u.status === "new").length} tài khoản mới · ${result.users.filter((u) => u.status === "update").length} cập nhật`
     : `${result.valid.length} dòng hợp lệ`;
   return { ok: true, message: `${good} · ${result.errors.length} lỗi` };
 }
@@ -203,13 +203,12 @@ export async function changeImportTemplate(_prev: ImportResult | null, formData:
   return { ok: true, message: "Đã đổi loại dữ liệu — kiểm tra lại cách ghép cột" };
 }
 
-// "Đọc ảnh lịch": photo / poster / screenshot → AI copies the rows → a normal import DRAFT. Nothing is
-// saved to the calendar here; the admin still checks every row in "Xem trước" and presses "Nhập".
+// "Đọc ảnh lịch": photo / poster / screenshot → AI reads it as a table (any mix of lớp học, office hour,
+// workshop, mentor duty) → saved as an image draft → the admin checks / fixes it next to the image
+// (/admin/import/anh/[id]) and only then turns it into import drafts. Nothing reaches the calendar here.
 export async function uploadImage(_prev: ImportResult | null, formData: FormData): Promise<ImportResult> {
   const user = await admin();
   if ("ok" in user) return user;
-  const template = z.enum(IMAGE_TEMPLATES as [CsvTemplate, ...CsvTemplate[]]).safeParse(formData.get("template"));
-  if (!template.success) return { ok: false, message: "Chọn loại lịch có trong ảnh" };
   const file = formData.get("image");
   if (!(file instanceof File) || file.size === 0) return { ok: false, message: "Chưa chọn ảnh" };
   if (file.size > IMAGE_MAX_BYTES) return { ok: false, message: "Ảnh lớn hơn 5 MB — chụp gọn lại hoặc giảm cỡ ảnh" };
@@ -226,22 +225,29 @@ export async function uploadImage(_prev: ImportResult | null, formData: FormData
           ? "Đọc ảnh bằng AI đang tắt (Cài đặt AI)"
           : gate.reason === "budget"
             ? "AI đã dùng hết ngân sách token tháng này (Cài đặt AI)"
-            : "Chưa cấu hình AI (MODEL_PROVIDER / MODEL_API_KEY trong .env)",
+            : "Chưa cấu hình AI (MODEL_API_KEY trong .env)",
     };
 
-  const { system, user: prompt } = imagePrompt(template.data, vnNow().dayKey);
+  const today = vnNow().dayKey;
+  const { system, user: prompt } = imagePrompt(today);
   const started = Date.now();
   let reply: Awaited<ReturnType<typeof callModel>> = null;
-  let failed = false;
-  try {
-    reply = await callModel(system, prompt, {
-      model: modelFor("image", gate.settings),
-      image: { mime, base64: Buffer.from(bytes).toString("base64") },
-    });
-  } catch {
-    failed = true;
+  let table: ReturnType<typeof readImageTable> | null = null;
+  let problem: string | null = null;
+  // Two tries: Gemini sometimes answers 429 / 5xx for a moment, or returns text that is not the JSON asked for.
+  for (let attempt = 1; attempt <= 2 && !table?.ok; attempt++) {
+    try {
+      reply = await callModel(system, prompt, {
+        model: modelFor("image", gate.settings),
+        image: { mime, base64: Buffer.from(bytes).toString("base64") },
+      });
+      table = reply ? readImageTable(reply.text, today) : null;
+      problem = table && !table.ok ? table.message : null;
+    } catch (error) {
+      problem = error instanceof Error ? error.message.slice(0, 200) : "Lỗi gọi AI";
+      if (!/Model API (429|5\d\d)|timeout|aborted|fetch failed/i.test(problem)) break;
+    }
   }
-  const parsed = reply ? imageRowsToCsv(template.data, reply.text) : null;
   await db.insert(schema.assistantRequests).values({
     userId: user.id,
     feature: "image",
@@ -250,35 +256,31 @@ export async function uploadImage(_prev: ImportResult | null, formData: FormData
     tokensIn: reply?.tokensIn ?? 0,
     tokensOut: reply?.tokensOut ?? 0,
     latencyMs: Date.now() - started,
-    outcome: failed || !reply ? "error" : parsed?.ok ? "ai" : "no_rows",
+    outcome: table?.ok ? "ai" : reply ? "no_rows" : "error",
+    violations: problem ? [problem] : null,
   });
   if (reply) await alertBudget(gate.settings).catch(() => undefined);
-  if (failed || !reply || !parsed) return { ok: false, message: "Không gọi được AI, thử lại sau" };
-  if (!parsed.ok) return parsed;
+  if (!table?.ok) return { ok: false, message: table && !table.ok ? table.message : "Không gọi được AI, thử lại sau" };
 
-  const base = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || "anh";
-  const saved = await saveCsvUpload(new TextEncoder().encode(parsed.csv), `${base} (đọc từ ảnh).csv`, user.id);
-  if (!saved.ok) return saved;
-  const { headers } = parseCsv(parsed.csv);
-  const [imp] = await db
-    .insert(schema.csvImports)
+  // Keep the original image (admins only) so the table can be checked against it.
+  const saved = await saveImageUpload(file, "schedule_image", user.id);
+  const [draft] = await db
+    .insert(schema.imageDrafts)
     .values({
-      template: template.data,
-      fileId: saved.file.id,
-      uploadedBy: user.id,
-      status: "uploaded",
-      columnMapping: autoMap(headers, template.data),
-      totalRows: parsed.rows,
+      imageFileId: saved.ok ? saved.file.id : null,
+      rows: table.rows,
+      columns: table.columns,
+      notes: table.notes || null,
+      model: reply?.model ?? null,
+      createdBy: user.id,
     })
-    .returning({ id: schema.csvImports.id });
+    .returning({ id: schema.imageDrafts.id });
   await writeAudit({
     actorUserId: user.id,
-    action: "csv.upload_image",
-    entityType: "csv_import",
-    entityId: imp.id,
-    metadata: { rows: parsed.rows, template: template.data, tokensIn: reply.tokensIn, tokensOut: reply.tokensOut },
+    action: "image.read",
+    entityType: "image_draft",
+    entityId: draft.id,
+    metadata: { rows: table.rows.length, tokensIn: reply?.tokensIn, tokensOut: reply?.tokensOut },
   });
-  revalidatePath("/admin/import");
-  const note = parsed.notes ? `&ghi_chu=${encodeURIComponent(parsed.notes)}` : "";
-  redirect(`/admin/import/${imp.id}?tu_anh=1${note}`);
+  redirect(`/admin/import/anh/${draft.id}`);
 }

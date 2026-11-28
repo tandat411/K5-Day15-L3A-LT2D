@@ -1,0 +1,32 @@
+﻿Tiêu đề,Ngày,Bắt đầu,Kết thúc,Lớp,Phòng,Email,Mô tả
+Khai giảng — Toàn khóa,2026-11-05,09:00,12:00,DEMO-L3A,,,Ca Sáng · Toàn khóa
+LEC 1 — Lý thuyết,2026-11-05,14:00,18:00,DEMO-L3A,H209,lecturer@demo.local,"Ca Chiều · Lý thuyết · Phòng theo TKB: H209, H210, H203 (dự phòng)"
+LAB 1 — Thực hành,2026-11-06,09:00,13:00,DEMO-L3A,H201,lab_coach@demo.local,"Ca Sáng · Thực hành · Phòng theo TKB: H201, H202, E305, H104, C304, C104"
+LEC 2 — Lý thuyết,2026-11-06,14:00,18:00,DEMO-L3A,H209,lecturer@demo.local,"Ca Chiều · Lý thuyết · Phòng theo TKB: H209, H210, H203, H207"
+LAB 2 — Thực hành,2026-11-09,09:00,13:00,DEMO-L3A,H201,lab_coach@demo.local,"Ca Sáng · Thực hành · Phòng theo TKB: H201, H202, E305, H208, C201, C204, H204"
+LEC 3 — Lý thuyết,2026-11-09,14:00,18:00,DEMO-L3A,H209,lecturer@demo.local,"Ca Chiều · Lý thuyết · Phòng theo TKB: H209, H210, H203, H204"
+LAB 3 — Thực hành,2026-11-10,09:00,13:00,DEMO-L3A,C401,lab_coach@demo.local,"Ca Sáng · Thực hành · Phòng theo TKB: C401, H201, E305"
+LEC 4 — Lý thuyết,2026-11-10,14:00,18:00,DEMO-L3A,H209,lecturer@demo.local,"Ca Chiều · Lý thuyết · Phòng theo TKB: H209, H210, H203, H201"
+LAB 4 — Thực hành,2026-11-11,16:30,20:00,DEMO-L3A,H209,lab_coach@demo.local,"Ca Chiều · Thực hành · Phòng theo TKB: H209, H210, H203, H207"
+LEC 5 — Học online,2026-11-12,09:00,13:00,DEMO-L3A,,lecturer@demo.local,Ca Sáng · Học online · Hình thức: Online
+LAB 5 — Thực hành,2026-11-12,14:00,18:00,DEMO-L3A,H209,lab_coach@demo.local,"Ca Chiều · Thực hành · Phòng theo TKB: H209, H210, H201"
+LEC 6 — Lý thuyết,2026-11-13,09:00,13:00,DEMO-L3A,H209,lecturer@demo.local,"Ca Sáng · Lý thuyết · Phòng theo TKB: H209, H210, H203, H207"
+LAB 6 — Thực hành,2026-11-13,16:30,20:00,DEMO-L3A,H201,lab_coach@demo.local,"Ca Chiều · Thực hành · Phòng theo TKB: H201, H202, E305, H104, C301"
+LEC 7 — Lý thuyết,2026-11-14,09:00,13:00,DEMO-L3A,H209,lecturer@demo.local,"Ca Sáng · Lý thuyết · Phòng theo TKB: H209, H210, H203, H207"
+LAB 7 — Thực hành,2026-11-14,14:00,18:00,DEMO-L3A,H201,lab_coach@demo.local,"Ca Chiều · Thực hành · Phòng theo TKB: H201, H202, E305, E403"
+LEC 8 — Lý thuyết,2026-11-16,09:00,13:00,DEMO-L3A,H209,lecturer@demo.local,"Ca Sáng · Lý thuyết · Phòng theo TKB: H209, H210, H203, H207"
+LAB 8 — Thực hành,2026-11-16,17:00,20:00,DEMO-L3A,H201,lab_coach@demo.local,"Ca Chiều · Thực hành · Phòng theo TKB: H205, C301, H201, H202, H104"
+LEC 9 — Lý thuyết,2026-11-17,09:00,13:00,DEMO-L3A,H209,lecturer@demo.local,"Ca Sáng · Lý thuyết · Phòng theo TKB: H209, H210, H203, H207"
+LAB 9 — Thực hành,2026-11-17,16:00,19:30,DEMO-L3A,C401,lab_coach@demo.local,"Ca Chiều · Thực hành · Phòng theo TKB: C401, H201, H202"
+LEC 10 — Lý thuyết,2026-11-18,09:00,13:00,DEMO-L3A,H209,lecturer@demo.local,"Ca Sáng · Lý thuyết · Phòng theo TKB: H209, H210, H203"
+LAB 10 — Thực hành,2026-11-18,14:00,18:00,DEMO-L3A,H201,lab_coach@demo.local,"Ca Chiều · Thực hành · Phòng theo TKB: H201, H202, E402, E305, E303"
+LEC 11 — Học online,2026-11-19,09:00,13:00,DEMO-L3A,,lecturer@demo.local,Ca Sáng · Học online · Hình thức: Online
+LAB 11 — Thực hành,2026-11-19,14:00,18:00,DEMO-L3A,H209,lab_coach@demo.local,"Ca Chiều · Thực hành · Phòng theo TKB: H209, H210, H204, H208"
+LEC 12 — Học online,2026-11-20,09:00,13:00,DEMO-L3A,,lecturer@demo.local,Ca Sáng · Học online · Hình thức: Online
+LAB 12 — Thực hành,2026-11-20,14:00,18:00,DEMO-L3A,H209,lab_coach@demo.local,"Ca Chiều · Thực hành · Phòng theo TKB: H209, H210, H207, H208"
+LEC 13 — Lý thuyết,2026-11-21,09:00,13:00,DEMO-L3A,H209,lecturer@demo.local,"Ca Sáng · Lý thuyết · Phòng theo TKB: H209, D301, D302"
+LAB 13 — Thực hành,2026-11-21,14:00,18:00,DEMO-L3A,H201,lab_coach@demo.local,"Ca Chiều · Thực hành · Phòng theo TKB: H201, H202, E402, E305, E303"
+LEC 14 — Học online,2026-11-25,09:00,13:00,DEMO-L3A,,lecturer@demo.local,Ca Sáng · Học online · Hình thức: Online
+LAB 14 — Thực hành,2026-11-25,14:00,18:00,DEMO-L3A,H209,lab_coach@demo.local,"Ca Chiều · Thực hành · Phòng theo TKB: H209, H210, H207, H208"
+LEC 15 — Lý thuyết,2026-11-27,16:00,19:30,DEMO-L3A,H209,lecturer@demo.local,"Ca Chiều · Lý thuyết · Phòng theo TKB: H209, H210"
+Hackathon,2026-11-28,14:00,18:00,DEMO-L3A,H209,,"Ca Chiều · Hackathon · Phòng theo TKB: H209, H210, H201"

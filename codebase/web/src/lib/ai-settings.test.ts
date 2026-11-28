@@ -9,8 +9,6 @@ import {
   monthStartKey,
   readAiSettings,
 } from "./ai-settings";
-import { autoMap, parseCsv } from "./csv-import";
-import { imagePrompt, imageRowsToCsv } from "./image-import";
 
 describe("AI settings", () => {
   it("reads stored JSON with defaults for anything missing or broken", () => {
@@ -55,37 +53,6 @@ describe("AI settings", () => {
     expect(modelFor("image", s)).toBe("gemini-3.6-flash");
     expect(modelFor("image", { ...s, imageModel: null })).toBe("gemini-3.5-flash-lite");
     expect(modelFor("ask", DEFAULT_AI_SETTINGS)).toBeNull();
-  });
-});
-
-describe("reading a schedule image", () => {
-  it("asks only for the template's columns and forbids invented values", () => {
-    const { system, user } = imagePrompt("mentor_duty", "2026-11-28");
-    expect(system).toMatch(/Never invent/);
-    expect(system).toContain("2026");
-    expect(user).toContain("assignee_emails");
-    expect(user).not.toContain("student_code");
-  });
-
-  it("turns the model JSON into a CSV the normal import maps by itself", () => {
-    const text =
-      '```json\n{"rows":[{"title":"Mentor duty tối","date":"01/12/2026","start_time":"18:00","end_time":"21:00","location_code":"H201","extra":"x"},{"title":""},"bad"],"notes":"Ảnh mờ ở góc phải"}\n```';
-    const r = imageRowsToCsv("mentor_duty", text);
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.rows).toBe(1);
-    expect(r.notes).toBe("Ảnh mờ ở góc phải");
-    const { headers, rows } = parseCsv(r.csv);
-    expect(rows).toHaveLength(1);
-    const mapping = autoMap(headers, "mentor_duty");
-    expect(rows[0][mapping.date!]).toBe("01/12/2026");
-    expect(rows[0][mapping.location_code!]).toBe("H201");
-    expect(r.csv).not.toContain("extra");
-  });
-
-  it("refuses answers that are not JSON or have no rows", () => {
-    expect(imageRowsToCsv("workshop", "Xin lỗi, tôi không đọc được").ok).toBe(false);
-    expect(imageRowsToCsv("workshop", '{"rows":[]}').ok).toBe(false);
   });
 });
 

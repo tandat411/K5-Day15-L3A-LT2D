@@ -99,6 +99,13 @@
       "when": 1795845792727,
       "tag": "0013_lesson_drop_due",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795852571319,
+      "tag": "0014_image_drafts",
+      "breakpoints": true
     }
   ]
 }

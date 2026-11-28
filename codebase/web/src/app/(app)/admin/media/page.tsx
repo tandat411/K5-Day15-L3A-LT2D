@@ -13,13 +13,21 @@ import { DeleteMediaButton, UploadMediaForm } from "./media-forms";
 
 export const metadata: Metadata = { title: "Ảnh & file" };
 
-const PURPOSES = ["workshop_cover", "mentor_avatar", "course_image", "csv_import", "csv_error_report"] as const;
+const PURPOSES = [
+  "workshop_cover",
+  "mentor_avatar",
+  "course_image",
+  "csv_import",
+  "csv_error_report",
+  "schedule_image",
+] as const;
 const PURPOSE_LABEL: Record<(typeof PURPOSES)[number], string> = {
   workshop_cover: "Cover workshop",
   mentor_avatar: "Ảnh mentor / người dùng",
   course_image: "Ảnh khoá học",
   csv_import: "CSV gốc",
   csv_error_report: "CSV lỗi",
+  schedule_image: "Ảnh lịch (AI đọc)",
 };
 const PAGE_SIZE = 20;
 

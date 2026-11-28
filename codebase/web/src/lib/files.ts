@@ -7,7 +7,7 @@ import { MAX_IMAGE_BYTES, newStorageKey, putObject } from "@/lib/storage";
 
 export const MAX_CSV_BYTES = 10 * 1024 * 1024;
 
-type ImagePurpose = "workshop_cover" | "mentor_avatar" | "course_image";
+type ImagePurpose = "workshop_cover" | "mentor_avatar" | "course_image" | "schedule_image";
 type FileRow = typeof schema.files.$inferSelect;
 
 export type UploadResult = { ok: true; file: FileRow } | { ok: false; message: string };

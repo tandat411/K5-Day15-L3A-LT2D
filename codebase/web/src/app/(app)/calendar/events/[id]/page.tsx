@@ -1,9 +1,21 @@
+import { notesForEvents } from "@/lib/event-notes";
 import { LessonAiBlock } from "@/components/lesson-ai";
 import { lessonForEvent } from "@/lib/lessons";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, BookOpen, CalendarClock, Info, MapPin, Pencil, RefreshCw, UserPlus, Video } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarClock,
+  Info,
+  MapPin,
+  Megaphone,
+  Pencil,
+  RefreshCw,
+  UserPlus,
+  Video,
+} from "lucide-react";
 import { z } from "zod";
 import { buttonVariants } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
@@ -62,6 +74,8 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
   if (!event) notFound();
   const workshop = event.typeKey === "workshop" ? await workshopForEvent(event.id) : null;
   const lesson = event.typeKey === "preclass" ? await lessonForEvent(user, event.id) : null;
+  // Notices about this session (same matching as the "Hỏi lịch" assistant).
+  const related = (await notesForEvents(user, [event])).get(event.id);
   const cover = fileUrl(workshop?.coverFileId);
 
   const { now } = vnNow();
@@ -156,6 +170,40 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
                 <p className="text-muted-foreground text-sm">Chưa có mô tả.</p>
               )}
             </section>
+            {related && (
+              <section className="space-y-2 border-t pt-4">
+                <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+                  <Megaphone className="size-4" aria-hidden /> Thông báo liên quan
+                </h2>
+                {related.conflict && (
+                  <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">
+                    ⚠ Các thông báo chính thức đang mâu thuẫn — chờ admin xác nhận, hỏi Ban đào tạo nếu cần gấp.
+                  </p>
+                )}
+                <ul className="space-y-2">
+                  {related.notes.map((n) => (
+                    <li key={n.id} className={cn("rounded-lg border p-3 text-sm", !n.official && "opacity-70")}>
+                      <p className="text-muted-foreground mb-1 flex flex-wrap items-center gap-1.5 text-xs">
+                        <span className="bg-muted rounded px-1.5 py-0.5 font-medium capitalize">
+                          {n.channel === "app" ? "Bảng tin" : n.channel}
+                        </span>
+                        {n.official ? (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-900">
+                            Chính thức
+                          </span>
+                        ) : (
+                          <span className="rounded bg-red-50 px-1.5 py-0.5 font-medium text-red-700">
+                            Không chính thức — không dùng làm nguồn
+                          </span>
+                        )}
+                        {n.author} · {n.postedAt}
+                      </p>
+                      <p className="whitespace-pre-line">{n.content}</p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {lesson && (
               <section className="space-y-2 border-t pt-4">
                 <LessonAiBlock lesson={lesson} compact />
